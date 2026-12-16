@@ -33,61 +33,136 @@ const BOARDS = [
   { id: 'noc', n: 'Noc', lt: '#a3aec4', dk: '#5a6681', bd: '#232a3a' },
   { id: 'seda', n: 'Černobílá', lt: '#f2f2f2', dk: '#a9a9a9', bd: '#4d4d4d' }
 ];
-const SH = 'drop-shadow(0 2px 1px rgba(0,0,0,.28))';
 const PSETS = [
-  { id: 'klasik', n: 'Klasické', f: 'p', w: ['#fdfaf3', '#2b2420', '#2b2420'], b: ['#2f2926', '#0e0b0a', '#e8dfd0'] },
-  { id: 'drevo', n: 'Dřevěné', f: 'p', w: ['#f3d9a4', '#5a3a1a', '#5a3a1a'], b: ['#6b3f1d', '#2a160a', '#f3d9a4'] },
-  { id: 'kov', n: 'Zlato a stříbro', f: 'p', w: ['#ffd54a', '#7a5600', '#7a5600'], b: ['#9aa6b4', '#2c333d', '#2c333d'] },
-  { id: 'neon', n: 'Neon', f: 'p', w: ['#0d2233', '#3ef0ff', '#3ef0ff'], b: ['#2d0b28', '#ff4fd8', '#ff4fd8'], gw: 'drop-shadow(0 0 2.5px #3ef0ff)', gb: 'drop-shadow(0 0 2.5px #ff4fd8)' },
-  { id: 'obrysy', n: 'Obrysy', f: 'p', w: ['rgba(255,255,255,.15)', '#1b1b1b', '#1b1b1b'], b: ['#1b1b1b', '#000', '#f5f5f5'], gw: 'none', gb: SH },
-  { id: 'moderni', n: 'Moderní', f: 'm', w: ['#fafafa', '#222', '#222'], b: ['#262626', '#000', '#f0f0f0'] },
-  { id: 'barvy', n: 'Červená a modrá', f: 'm', w: ['#ff5a3c', '#8c1d0a', '#fff'], b: ['#2f5bd8', '#0f2a7a', '#fff'] },
-  { id: 'pastel', n: 'Pastelové', f: 'm', w: ['#fff4c2', '#b08a2e', '#b08a2e'], b: ['#b796ee', '#563592', '#fff'] },
-  { id: 'sklo', n: 'Sklo', f: 'm', w: ['rgba(225,243,255,.9)', '#4d7fa8', '#4d7fa8'], b: ['rgba(18,38,78,.9)', '#9cc6ff', '#9cc6ff'] },
-  { id: 'pismena', n: 'Písmenka', f: 'l', w: ['#fdfaf3', '#2b2420', '#2b2420'], b: ['#2f2926', '#0e0b0a', '#f5ecd9'] },
-  { id: 'kreslene', n: 'Kreslené', f: 'e', w: ['#ffffff', '#333', '#333'], b: ['#4b4f63', '#1b1d26', '#fff'] },
-  { id: 'vesele', n: 'Veselé barvy', f: 'e', w: ['#ffe08a', '#7a5200', '#7a5200'], b: ['#3d7bd9', '#10336e', '#fff'] }
+  { id: 'klasik', n: 'Klasické', f: 'p' },
+  { id: 'moderni', n: 'Moderní', f: 'm' },
+  { id: 'kreslene', n: 'Kreslení panáčci', f: 'k' },
+  { id: 'pixel', n: 'Pixelové', f: 'x' },
+  { id: 'cary', n: 'Čárové', f: 'c' },
+  { id: 'krystaly', n: 'Krystaly', f: 'y' },
+  { id: 'geometrie', n: 'Geometrické tvary', f: 'g' },
+  { id: 'sipky', n: 'Šipky pohybu', f: 'a' },
+  { id: 'tecky', n: 'Kostky s hodnotou', f: 'd' },
+  { id: 'pismena', n: 'Písmenka', f: 'l' }
 ];
 let FAM = 'p';
 (function defs() {
-  const G = '<g style="fill:var(--pf);stroke:var(--ps);stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round">', base = '<rect x="10.5" y="36" width="24" height="4.5" rx="2"/>';
-  const M = {
-    K: '<path d="M22.5 4v11M17.5 8.5h10" style="fill:none;stroke-width:3"/><path d="M15 36l-1.5-19.5h18L30 36z"/><path d="M15 22h15" style="fill:none;stroke:var(--pd)"/>',
-    Q: '<path d="M14 36l-3-21 6.5 9 5-13 5 13 6.5-9-3 21z"/><circle cx="11" cy="13" r="2.4"/><circle cx="22.5" cy="9" r="2.4"/><circle cx="34" cy="13" r="2.4"/><path d="M14.5 31h16" style="fill:none;stroke:var(--pd)"/>',
-    R: '<path d="M15 36V17h15v19z"/><path d="M12.5 17V8h5v3.5h2.5V8h5v3.5h2.5V8h5v9z"/><path d="M15 22h15" style="fill:none;stroke:var(--pd)"/>',
-    B: '<path d="M22.5 8c7 6 8.5 13 6 22h-12c-2.5-9-1-16 6-22z"/><circle cx="22.5" cy="6" r="2.4"/><path d="M16.5 30h12l1.5 6H15z"/><path d="M25 14l-4 5" style="fill:none;stroke:var(--pd);stroke-width:2"/>',
-    N: '<path d="M14 36c0-5 2.5-8 5.5-10.5L12 23.5 11 19l8-9 2-4 2 4c7 2 10 10 10 26z"/><circle cx="17.8" cy="15.5" r="1.5" style="fill:var(--pd);stroke:none"/>',
+  const G = '<g style="fill:var(--pf);stroke:var(--ps);stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round">';
+  const PD = 'fill:var(--pd);stroke:none', LN = 'fill:none;stroke:var(--pd)';
+  const S = {};
+  /* moderní */
+  const mb = '<rect x="10.5" y="36" width="24" height="4.5" rx="2"/>';
+  S.m = {
+    K: '<path d="M22.5 4v11M17.5 8.5h10" style="fill:none;stroke-width:3"/><path d="M15 36l-1.5-19.5h18L30 36z"/><path d="M15 22h15" style="' + LN + '"/>',
+    Q: '<path d="M14 36l-3-21 6.5 9 5-13 5 13 6.5-9-3 21z"/><circle cx="11" cy="13" r="2.4"/><circle cx="22.5" cy="9" r="2.4"/><circle cx="34" cy="13" r="2.4"/><path d="M14.5 31h16" style="' + LN + '"/>',
+    R: '<path d="M15 36V17h15v19z"/><path d="M12.5 17V8h5v3.5h2.5V8h5v3.5h2.5V8h5v9z"/><path d="M15 22h15" style="' + LN + '"/>',
+    B: '<path d="M22.5 8c7 6 8.5 13 6 22h-12c-2.5-9-1-16 6-22z"/><circle cx="22.5" cy="6" r="2.4"/><path d="M16.5 30h12l1.5 6H15z"/><path d="M25 14l-4 5" style="' + LN + ';stroke-width:2"/>',
+    N: '<path d="M14 36c0-5 2.5-8 5.5-10.5L12 23.5 11 19l8-9 2-4 2 4c7 2 10 10 10 26z"/><circle cx="17.8" cy="15.5" r="1.5" style="' + PD + '"/>',
     P: '<circle cx="22.5" cy="14" r="6"/><path d="M15.5 36l3.5-14h7l3.5 14z"/>'
   };
-  const CZ = { K: 'K', Q: 'D', R: 'V', B: 'S', N: 'J', P: 'P' };
-  const EY = { K: [[19, 28.5], [26, 28.5], 2.4], Q: [[19.3, 27.5], [25.7, 27.5], 2.4], R: [[19, 24.5], [26, 24.5], 2.5], B: [[20.2, 19], [24.8, 19], 1.9], N: [[18.6, 15.2], null, 2.6], P: [[20.4, 12.8], [24.6, 12.8], 1.8] };
-  let h = '';
-  for (const p of 'KQRBNP') {
-    h += `<symbol id="m${p}" viewBox="0 0 45 45">${G}${M[p]}${base}</g></symbol>`;
-    h += `<symbol id="l${p}" viewBox="0 0 45 45"><circle cx="22.5" cy="22.5" r="18.5" style="fill:var(--pf);stroke:var(--ps);stroke-width:2"/><circle cx="22.5" cy="22.5" r="15" style="fill:none;stroke:var(--pd);stroke-width:1;opacity:.45"/><text x="22.5" y="31.5" text-anchor="middle" style="fill:var(--pd);font:800 26px 'Baloo 2',Nunito,sans-serif">${CZ[p]}</text></symbol>`;
-    const e = EY[p], eye = ([x, y], r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" stroke="#111" stroke-width=".8"/><circle cx="${x + r * .25}" cy="${y + r * .15}" r="${r * .5}" fill="#111"/>`;
-    h += `<symbol id="e${p}" viewBox="0 0 45 45"><use href="#p${p}"/>${eye(e[0], e[2])}${e[1] ? eye(e[1], e[2]) : ''}${p === 'K' || p === 'R' ? `<path d="M20 ${e[0][1] + 4}q2.5 2.2 5 0" fill="none" stroke="#111" stroke-width="1" stroke-linecap="round"/>` : ''}</symbol>`;
+  for (const p in S.m) S.m[p] = G + S.m[p] + mb + '</g>';
+  /* kreslení panáčci: kulaté tělíčko s očima a čepicí podle figurky */
+  const body = (y, sx) => `<path d="M${22.5 - 10 * sx} 40c-1.5-${(40 - y) * .45} 0-${40 - y} ${10 * sx}-${40 - y}s${11.5 * sx} ${(40 - y) * .55} ${10 * sx} ${40 - y}z"/>`;
+  const eyes = y => `<circle cx="19" cy="${y}" r="2.6" fill="#fff" stroke="#111" stroke-width=".8"/><circle cx="26" cy="${y}" r="2.6" fill="#fff" stroke="#111" stroke-width=".8"/><circle cx="19.6" cy="${y + .5}" r="1.3" fill="#111"/><circle cx="26.6" cy="${y + .5}" r="1.3" fill="#111"/><path d="M20.5 ${y + 4.2}q2 1.8 4 0" fill="none" stroke="#111" stroke-width="1" stroke-linecap="round"/><circle cx="16" cy="${y + 3.5}" r="1.6" fill="#ff8fa3" opacity=".7"/><circle cx="29" cy="${y + 3.5}" r="1.6" fill="#ff8fa3" opacity=".7"/>`;
+  S.k = {
+    K: G + body(17, 1.15) + '<path d="M15 18l-1-7 4.5 3.5 4-5 4 5 4.5-3.5-1 7z"/><path d="M22.5 2v6M20 4.5h5" style="fill:none;stroke-width:2.2"/></g>' + eyes(27),
+    Q: G + body(17, 1.15) + '<path d="M14.5 18l-2-9 5 5 5-8 5 8 5-5-2 9z"/><circle cx="12.5" cy="8" r="1.8"/><circle cx="22.5" cy="5" r="1.8"/><circle cx="32.5" cy="8" r="1.8"/></g>' + eyes(27),
+    R: G + body(18, 1.1) + '<path d="M13.5 19V10h4v3h3v-3h4v3h3v-3h4v9z"/></g>' + eyes(28),
+    B: G + body(19, 1.05) + '<path d="M15.5 20c0-7 3-11 7-15 4 4 7 8 7 15z"/><path d="M24.5 9.5l-3.5 5" style="' + LN + ';stroke-width:1.8"/><circle cx="22.5" cy="4" r="1.8"/></g>' + eyes(28.5),
+    N: G + '<path d="M12 40c-1-7 1-11 5-14-3 .5-6.5.2-8-2.2-1.6-2.6-.4-6 3-9.5 2.8-2.9 5-4.6 6.6-5.3l.4-5 3.2 3.6 3.3-3.4.4 5.2c5.6 2.6 8.6 9 8.6 17.6V40z"/><path d="M27.5 11c4 3 6 8.5 6.5 16" style="fill:none;stroke:var(--pd);stroke-width:1.4"/><circle cx="11.6" cy="21.4" r="1" style="' + PD + '"/></g><circle cx="20.5" cy="15.5" r="2.8" fill="#fff" stroke="#111" stroke-width=".8"/><circle cx="20" cy="16" r="1.4" fill="#111"/><circle cx="15.5" cy="20" r="1.5" fill="#ff8fa3" opacity=".7"/><path d="M10.5 24.2q2 .8 4-.4" fill="none" stroke="#111" stroke-width="1" stroke-linecap="round"/>',
+    P: G + body(20, 1) + '</g>' + eyes(29.5)
+  };
+  /* pixelové */
+  const PX = {
+    K: ['....#....', '...###...', '....#....', '..#####..', '.#######.', '.##o#o##.', '..#####..', '...###...', '..#####..', '.#######.'],
+    Q: ['#...#...#', '##.###.##', '#########', '.#######.', '..##o##..', '..#####..', '...###...', '...###...', '..#####..', '.#######.'],
+    R: ['##.###.##', '#########', '.#######.', '..#####..', '..##o##..', '..#####..', '..#####..', '..#####..', '.#######.', '#########'],
+    B: ['....#....', '...###...', '..##o##..', '..#o###..', '..#####..', '...###...', '..#####..', '...###...', '..#####..', '.#######.'],
+    N: ['...##....', '..#####..', '.##o####.', '########.', '##..####.', '....####.', '...#####.', '..######.', '..######.', '.########'],
+    P: ['.........', '.........', '...###...', '..#####..', '..#####..', '...###...', '...###...', '..#####..', '.#######.', '.#######.']
+  };
+  S.x = {};
+  for (const p in PX) {
+    let o = '', f = '';
+    PX[p].forEach((row, y) => [...row].forEach((c, x) => {
+      if (c === '.') return; const X = 4.5 + x * 4, Y = 3 + y * 4;
+      o += `<rect x="${X - .9}" y="${Y - .9}" width="5.8" height="5.8"/>`;
+      f += `<rect x="${X}" y="${Y}" width="4" height="4" style="fill:var(--${c === 'o' ? 'pd' : 'pf'})"/>`;
+    }));
+    S.x[p] = `<g style="fill:var(--ps)" shape-rendering="crispEdges">${o}</g><g shape-rendering="crispEdges">${f}</g>`;
   }
+  /* čárové: obrys silnou čarou */
+  const line = d => `<path d="${d}" style="fill:none;stroke:var(--ps);stroke-width:5.6;stroke-linecap:round;stroke-linejoin:round"/><path d="${d}" style="fill:none;stroke:var(--pf);stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round"/>`;
+  S.c = {
+    K: line('M22.5 4v9M18.5 8h8M14 36c-2-6-3-12 0-16 3-4 6-3 8.5 1 2.5-4 5.5-5 8.5-1 3 4 2 10 0 16zM11 40h23'),
+    Q: line('M13.5 36L10 14l7 9 5.5-13 5.5 13 7-9-3.5 22zM11 40h23'),
+    R: line('M14 36V18h17v18M12 18V9h5v4h3V9h5v4h3V9h5v9zM11 40h23'),
+    B: line('M22.5 7c-6 5-8 10-7 15h14c1-5-1-10-7-15zM25.5 12l-4.5 6M18 22l-2 14h13l-2-14M11 40h23'),
+    N: line('M13 36c0-6 3-9 6-11l-7-2-1-4 8-9 2-5 2 5c7 3 10 10 10 26zM11 40h23'),
+    P: line('M22.5 8a5.5 5.5 0 1 1 0 11a5.5 5.5 0 1 1 0-11M19 20l-5 16h17l-5-16M11 40h23')
+  };
+  /* krystaly: hranaté plošky */
+  const F = 'fill:none;stroke:var(--pd);stroke-width:.9;opacity:.55';
+  S.y = {
+    K: G + '<path d="M22.5 3v8M19 6.5h7" style="fill:none;stroke-width:2.6"/><path d="M22.5 11l9 7-2 18h-14l-2-18z"/><path d="M22.5 11v25M13.5 18l9 6 9-6M15.5 36l7-12 7 12" style="' + F + '"/><path d="M10 40l3-4h19l3 4z"/></g>',
+    Q: G + '<path d="M10 12l6 9 6.5-14 6.5 14 6-9-2.5 24h-20z"/><path d="M22.5 7v29M16 21l6.5 6 6.5-6M12.5 36l10-9 10 9" style="' + F + '"/><path d="M10 40l3-4h19l3 4z"/></g>',
+    R: G + '<path d="M12 7h5v4h3.5V7h4v4H28V7h5v10l-3 2v17H15V19l-3-2z"/><path d="M15 19h15M15 19l7.5 8 7.5-8M22.5 27v9" style="' + F + '"/><path d="M10 40l3-4h19l3 4z"/></g>',
+    B: G + '<path d="M22.5 4l8 11-3 11h-10l-3-11z"/><path d="M22.5 4v22M14.5 15h16M17.5 26l5-11 5 11" style="' + F + '"/><path d="M17.5 26h10l3 10h-16z"/><path d="M10 40l3-4h19l3 4z"/></g>',
+    N: G + '<path d="M13 36l3-11-6-2 1-6 9-10 2-4 3 4 8 6 2 23z"/><path d="M11 17l9-2 4-8M20 15l3 21M24 7l11 6M16 25l7-2 12 0" style="' + F + '"/><circle cx="17" cy="14" r="1.4" style="' + PD + '"/><path d="M10 40l3-4h19l3 4z"/></g>',
+    P: G + '<path d="M22.5 6l6 4v6l-6 4-6-4v-6z"/><path d="M22.5 6v14M16.5 10l6 4 6-4" style="' + F + '"/><path d="M18.5 20h8l4 16h-16z"/><path d="M22.5 20v16" style="' + F + '"/><path d="M10 40l3-4h19l3 4z"/></g>'
+  };
+  /* geometrické tvary: větší tvar = silnější figurka */
+  S.g = {
+    K: G + '<circle cx="22.5" cy="22.5" r="17"/><path d="M22.5 12v21M14 19.5h17" style="' + LN + ';stroke-width:4"/></g>',
+    Q: G + '<path d="M22.5 4l4.6 12.6 13.4.4-10.6 8.3 3.8 12.9-11.2-7.6-11.2 7.6 3.8-12.9L4.5 17l13.4-.4z"/></g>',
+    R: G + '<rect x="8" y="8" width="29" height="29" rx="3"/></g>',
+    B: G + '<path d="M22.5 5l14 17.5-14 17.5-14-17.5z"/></g>',
+    N: G + '<path d="M22.5 7l15 28h-30z"/></g>',
+    P: G + '<circle cx="22.5" cy="24" r="9.5"/></g>'
+  };
+  /* šipky pohybu: kotouč a šipky, kam figurka chodí */
+  const disc = '<circle cx="22.5" cy="22.5" r="19" style="fill:var(--pf);stroke:var(--ps);stroke-width:1.8"/>';
+  const arr = (a, len, long) => { const r = a * Math.PI / 180, x = 22.5 + Math.sin(r) * len, y = 22.5 - Math.cos(r) * len, hx = Math.sin(r), hy = -Math.cos(r), px = -hy, py = hx, s = 3.6;
+    return `<path d="M22.5 22.5L${x.toFixed(2)} ${y.toFixed(2)}" style="${LN};stroke-width:${long ? 2.6 : 2.4};stroke-linecap:round"/><path d="M${(x + hx * 2).toFixed(2)} ${(y + hy * 2).toFixed(2)}l${(-hx * s + px * s * .8 - hx * 2).toFixed(2)} ${(-hy * s + py * s * .8 - hy * 2).toFixed(2)}m${(-px * s * 1.6).toFixed(2)} ${(-py * s * 1.6).toFixed(2)}L${(x + hx * 2).toFixed(2)} ${(y + hy * 2).toFixed(2)}" style="${LN};stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round"/>`; };
+  const many = (as, len) => as.map(a => arr(a, len, len > 10)).join('');
+  const dots8 = a => a.map(([x, y]) => `<circle cx="${22.5 + x * 6.6}" cy="${22.5 + y * 6.6}" r="2.7" style="${PD}"/><path d="M22.5 22.5L${22.5 + x * 6.6} ${22.5 + y * 6.6}" style="${LN};stroke-width:.9;opacity:.5;stroke-dasharray:1.5 1.5"/>`).join('');
+  S.a = {
+    K: disc + dots8([[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]].map(([x, y]) => [x * 1.6, y * 1.6])) + `<path d="M17 26l-1.5-8 4 3.5 3-5 3 5 4-3.5-1.5 8z" style="${PD}"/>`,
+    Q: disc + many([0, 45, 90, 135, 180, 225, 270, 315], 13.5),
+    R: disc + many([0, 90, 180, 270], 13.5),
+    B: disc + many([45, 135, 225, 315], 13.5),
+    N: disc + dots8([[1, 2], [2, 1], [2, -1], [1, -2], [-1, -2], [-2, -1], [-2, 1], [-1, 2]]) + `<circle cx="22.5" cy="22.5" r="3.4" style="${PD}"/>`,
+    P: disc + '<g style="transform:scaleY(var(--dir,1));transform-origin:22.5px 22.5px">' + arr(0, 11, true) + `<circle cx="22.5" cy="22.5" r="2.4" style="${PD}"/></g>`
+  };
+  /* kostky s hodnotou: počet teček = hodnota figurky */
+  const tile = '<rect x="5" y="5" width="35" height="35" rx="8" style="fill:var(--pf);stroke:var(--ps);stroke-width:1.8"/>';
+  const dots = a => a.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3.1" style="${PD}"/>`).join('');
+  S.d = {
+    K: tile + `<path d="M13 30l-2-14 6.5 6 5-9 5 9 6.5-6-2 14z" style="${PD}"/>`,
+    Q: tile + dots([[13.5, 13.5], [22.5, 13.5], [31.5, 13.5], [13.5, 22.5], [22.5, 22.5], [31.5, 22.5], [13.5, 31.5], [22.5, 31.5], [31.5, 31.5]]),
+    R: tile + dots([[22.5, 12], [12, 22.5], [22.5, 22.5], [33, 22.5], [22.5, 33]]),
+    B: tile + dots([[13, 13], [22.5, 22.5], [32, 32]]),
+    N: tile + dots([[14, 12], [14, 32], [31, 32]]),
+    P: tile + dots([[22.5, 22.5]])
+  };
+  /* písmenka */
+  const CZ = { K: 'K', Q: 'D', R: 'V', B: 'S', N: 'J', P: 'P' };
+  S.l = {};
+  for (const p in CZ) S.l[p] = `<circle cx="22.5" cy="22.5" r="18.5" style="fill:var(--pf);stroke:var(--ps);stroke-width:2"/><circle cx="22.5" cy="22.5" r="15" style="fill:none;stroke:var(--pd);stroke-width:1;opacity:.45"/><text x="22.5" y="31.5" text-anchor="middle" style="fill:var(--pd);font:800 26px 'Baloo 2',Nunito,sans-serif">${CZ[p]}</text>`;
+  let h = '';
+  for (const f in S) for (const p in S[f]) h += `<symbol id="${f}${p}" viewBox="0 0 45 45">${S[f][p]}</symbol>`;
   document.body.insertAdjacentHTML('afterbegin', `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${h}</defs></svg>`);
 })();
 const pieceSVG = p => `<svg class="pc ${C.colorOf(p)}" viewBox="0 0 45 45"><use href="#${FAM}${p.toUpperCase()}"/></svg>`;
 const icon = (p, c) => `<svg class="pc ${c || 'w'}" viewBox="0 0 45 45"><use href="#${FAM}${p}"/></svg>`;
 let skin = store.get('sachy-vzhled-v1', { b: 'drevo', p: 'klasik' });
-function skinVars(B, P) {
-  const v = {};
-  if (B) Object.assign(v, { '--lt': B.lt, '--dk': B.dk, '--lc': B.lc || B.lt, '--dc': B.dc || B.dk, '--bd': B.bd });
-  if (P) {
-    Object.assign(v, { '--wf': P.w[0], '--ws': P.w[1], '--wd': P.w[2], '--bf': P.b[0], '--bs': P.b[1], '--bdd': P.b[2], '--pgw': P.gw || SH, '--pgb': P.gb || SH });
-  }
-  return v;
-}
-const styleStr = v => Object.entries(v).map(([k, x]) => `${k}:${x}`).join(';');
+const skinVars = B => ({ '--lt': B.lt, '--dk': B.dk, '--lc': B.lc || B.lt, '--dc': B.dc || B.dk, '--bd': B.bd });
 function applySkin() {
   const B = BOARDS.find(x => x.id === skin.b) || BOARDS[0], P = PSETS.find(x => x.id === skin.p) || PSETS[0];
-  const v = skinVars(B, P), st = document.documentElement.style;
+  const v = skinVars(B), st = document.documentElement.style;
   for (const k in v) st.setProperty(k, v[k]);
   FAM = P.f;
-  document.querySelectorAll('svg.pc:not(.fix) use').forEach(u => { const h = u.getAttribute('href'); if (/^#[pmle][KQRBNP]$/.test(h)) u.setAttribute('href', '#' + FAM + h[2]); });
+  document.querySelectorAll('svg.pc:not(.fix) use').forEach(u => { const h = u.getAttribute('href'); if (/^#[a-z][KQRBNP]$/.test(h)) u.setAttribute('href', '#' + FAM + h[2]); });
 }
 applySkin();
 function rays(b, s, t) { const sv = b[s]; b[s] = t; const out = []; C.pieceMoves({ b, turn: 'w', castle: '', ep: -1 }, s, out); b[s] = sv; return [...new Set(out.map(m => m.to))]; }
@@ -1626,7 +1701,7 @@ function viewMode(m) {
 function viewSkin() {
   stopGame();
   const mini = B => { const v = skinVars(B); let h = ''; for (let i = 0; i < 16; i++) h += `<i style="background:${((i >> 2) + i) % 2 ? v['--dk'] : v['--lt']}"></i>`; return `<div class="mini" style="box-shadow:0 0 0 3px ${B.bd}">${h}</div>`; };
-  const duo = P => `<div class="duo" style="${styleStr(skinVars(null, P))}"><div style="background:var(--lt)"><svg class="pc w fix" viewBox="0 0 45 45"><use href="#${P.f}K"/></svg></div><div style="background:var(--dk)"><svg class="pc b fix" viewBox="0 0 45 45"><use href="#${P.f}N"/></svg></div></div>`;
+  const duo = P => `<div class="duo"><div style="background:var(--lt)"><svg class="pc w fix" viewBox="0 0 45 45"><use href="#${P.f}K"/></svg></div><div style="background:var(--dk)"><svg class="pc b fix" viewBox="0 0 45 45"><use href="#${P.f}N"/></svg></div></div>`;
   app.innerHTML = `<section class="band mhead"><div class="wrap"><div class="ic">${icon('B', 'w')}</div><div>
     <h1>Vzhled</h1><p>Vyber si šachovnici a figurky. Můžeš je libovolně kombinovat, volba platí pro partii i všechny tréninkové hry.</p></div></div></section>
     <section class="band"><div class="wrap skin"><div class="pv"><div id="sv"></div>
