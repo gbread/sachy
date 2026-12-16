@@ -14,7 +14,7 @@
 --soft:light-dark(#eef2fc,#182036);--line:light-dark(#d9dff0,#2a3352);
 --blue:light-dark(#2347cf,#1b36a3);--blue2:light-dark(#1a389f,#122673);
 --acc:#ff5a3c;--acc2:#e2401f;--gold:#ffbf1f;--ok:#1f9d55;--bad:#e23b3b;
---lt:#eed8b1;--dk:#b5845a;--rad:16px}
+--lt:#eed8b1;--dk:#b5845a;--lc:#eed8b1;--dc:#b5845a;--bd:#6b4528;--wf:#fdfaf3;--ws:#2b2420;--wd:#2b2420;--bf:#2f2926;--bs:#0e0b0a;--bdd:#e8dfd0;--pgw:drop-shadow(0 2px 1px rgba(0,0,0,.28));--pgb:drop-shadow(0 2px 1px rgba(0,0,0,.28));--rad:16px}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:72px}
@@ -123,13 +123,13 @@ label.f{display:grid;gap:4px;font-weight:700;font-size:14px;color:var(--mut)}
 .capt b{margin-left:12px;font-size:14px}
 
 /* šachovnice */
-.board{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));aspect-ratio:1;width:100%;border-radius:12px;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;box-shadow:0 0 0 6px #6b4528,0 14px 30px rgba(0,0,0,.25)}
+.board{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));aspect-ratio:1;width:100%;border-radius:12px;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;box-shadow:0 0 0 6px var(--bd),0 14px 30px rgba(0,0,0,.25)}
 .sq{position:relative;aspect-ratio:1}
 .sq.l{background:var(--lt)}.sq.d{background:var(--dk)}
 .sq .pc{position:absolute;left:4%;top:4%;width:92%;height:92%;pointer-events:none;z-index:2}
 .co{position:absolute;font:800 12px/1 Nunito,sans-serif;z-index:1;pointer-events:none}
 .co.r{left:3px;top:3px}.co.f{right:4px;bottom:3px}
-.sq.l .co{color:var(--dk)}.sq.d .co{color:var(--lt)}
+.sq.l .co{color:var(--dc)}.sq.d .co{color:var(--lc)}
 .sq.last{box-shadow:inset 0 0 0 100px rgba(255,214,0,.33)}
 .sq.sel{box-shadow:inset 0 0 0 100px rgba(35,71,207,.38)}
 .sq.chk{background:radial-gradient(circle,#ff3b3b 0,#ff3b3baa 40%,transparent 72%)}
@@ -164,9 +164,22 @@ label.f{display:grid;gap:4px;font-weight:700;font-size:14px;color:var(--mut)}
 .lbl{position:absolute;inset:0;display:grid;place-items:center;font:800 clamp(14px,3vw,24px)/1 "Baloo 2",sans-serif;color:#fff;text-shadow:0 1px 3px #000;z-index:4;pointer-events:none}
 .dragp{position:fixed;left:0;top:0;pointer-events:none;z-index:100}
 .dragp svg{width:100%;height:100%}
-.pc.w{--pf:#fdfaf3;--ps:#2b2420;--pd:#2b2420}
-.pc.b{--pf:#2f2926;--ps:#0e0b0a;--pd:#e8dfd0}
-.pc{filter:drop-shadow(0 2px 1px rgba(0,0,0,.28))}
+.pc.w{--pf:var(--wf);--ps:var(--ws);--pd:var(--wd);filter:var(--pgw)}
+.pc.b{--pf:var(--bf);--ps:var(--bs);--pd:var(--bdd);filter:var(--pgb)}
+/* vzhled */
+.skin{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:32px;align-items:start}
+.skin .pv{position:sticky;top:76px}
+.skin h2{margin:0 0 10px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:12px;margin-bottom:28px}
+.tile{display:grid;gap:8px;justify-items:center;border:0;border-radius:14px;background:var(--soft);color:var(--ink);padding:10px;font:700 15px/1.2 Nunito,sans-serif;cursor:pointer}
+.tile:hover{outline:2px solid var(--blue)}
+.tile.on{outline:3px solid var(--acc);background:var(--line)}
+.mini{display:grid;grid-template-columns:repeat(4,1fr);width:100%;aspect-ratio:1;border-radius:8px;overflow:hidden}
+.mini i{display:block}
+.duo{display:grid;grid-template-columns:1fr 1fr;width:100%;aspect-ratio:2;border-radius:8px;overflow:hidden}
+.duo div{display:grid;place-items:center}.duo svg{width:92%;height:92%}
+.skin .cta{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+@media(max-width:860px){.skin{grid-template-columns:minmax(0,1fr)}.skin .pv{position:static;max-width:420px;margin:0 auto;width:100%}}
 
 /* překryv s výsledkem */
 .over{position:absolute;inset:0;display:grid;place-items:center;background:rgba(10,16,40,.55);z-index:30;border-radius:12px;padding:16px}
@@ -235,7 +248,7 @@ footer p{margin:0;opacity:.85;font-size:15px}
 
 <header class="top">
   <a class="logo" href="#"><svg class="pc w" viewBox="0 0 45 45"><use href="#pN"/></svg><span>Šachový trenažér</span></a>
-  <nav><a href="#hra" id="n-hra">Hrát partii</a><a href="#trenink" id="n-tr">Trénink</a></nav>
+  <nav><a href="#hra" id="n-hra">Hrát partii</a><a href="#trenink" id="n-tr">Trénink</a><a href="#vzhled" id="n-vz">Vzhled</a></nav>
 </header>
 <main id="app"><section class="band"><p>Načítám šachovnici…</p></section></main>
 <footer class="band"><div class="wrap"><p>Postup a hvězdičky se ukládají jen v tomto prohlížeči.</p></div></footer>

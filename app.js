@@ -17,8 +17,79 @@ const store = {
 };
 let prog = store.get('sachy-prog-v1', {});
 const emptyPos = () => ({ b: Array(64).fill(''), turn: 'w', castle: '', ep: -1, half: 0, full: 1, variant: '' });
-const pieceSVG = p => `<svg class="pc ${C.colorOf(p)}" viewBox="0 0 45 45"><use href="#p${p.toUpperCase()}"/></svg>`;
-const icon = (p, c) => `<svg class="pc ${c || 'w'}" viewBox="0 0 45 45"><use href="#p${p}"/></svg>`;
+/* ---------- vzhled: šachovnice a figurky ---------- */
+const BOARDS = [
+  { id: 'drevo', n: 'Dřevo', lt: '#eed8b1', dk: '#b5845a', bd: '#6b4528' },
+  { id: 'turnaj', n: 'Turnajová', lt: '#eeeed2', dk: '#769656', bd: '#4e6b34' },
+  { id: 'modra', n: 'Modrá', lt: '#dee3e6', dk: '#8ca2ad', bd: '#4f6874' },
+  { id: 'orech', n: 'Ořech', lt: 'repeating-linear-gradient(98deg,#f1dbb1 0 9%,#e9cf9f 9% 13%,#f3dfb8 13% 24%,#ead2a4 24% 27%)', dk: 'repeating-linear-gradient(98deg,#a26f44 0 8%,#94623a 8% 12%,#a8774b 12% 22%,#8f5d36 22% 25%)', lc: '#ecd5a8', dc: '#9a683f', bd: '#4a2d17' },
+  { id: 'mramor', n: 'Mramor', lt: 'linear-gradient(135deg,#f6f4f0 0%,#e3e0d9 38%,#f8f6f2 52%,#dbd7cf 100%)', dk: 'linear-gradient(135deg,#958f88 0%,#6f6a64 42%,#a19b94 58%,#726d67 100%)', lc: '#ebe8e2', dc: '#827d77', bd: '#3d3a37' },
+  { id: 'levandule', n: 'Levandule', lt: '#ece3f7', dk: '#9d84c9', bd: '#5c4a85' },
+  { id: 'bonbon', n: 'Bonbon', lt: '#fde4ec', dk: '#ef93b4', bd: '#b5547a' },
+  { id: 'led', n: 'Led', lt: '#eef8fc', dk: '#8fc6de', bd: '#3d7fa0' },
+  { id: 'pisek', n: 'Písek', lt: '#f6ebcd', dk: '#d6b27a', bd: '#9a7440' },
+  { id: 'koral', n: 'Korál', lt: '#fde6d6', dk: '#e48e63', bd: '#a94f2a' },
+  { id: 'cokolada', n: 'Čokoláda', lt: '#dcb892', dk: '#7b4a2a', bd: '#3b2213' },
+  { id: 'noc', n: 'Noc', lt: '#a3aec4', dk: '#5a6681', bd: '#232a3a' },
+  { id: 'seda', n: 'Černobílá', lt: '#f2f2f2', dk: '#a9a9a9', bd: '#4d4d4d' }
+];
+const SH = 'drop-shadow(0 2px 1px rgba(0,0,0,.28))';
+const PSETS = [
+  { id: 'klasik', n: 'Klasické', f: 'p', w: ['#fdfaf3', '#2b2420', '#2b2420'], b: ['#2f2926', '#0e0b0a', '#e8dfd0'] },
+  { id: 'drevo', n: 'Dřevěné', f: 'p', w: ['#f3d9a4', '#5a3a1a', '#5a3a1a'], b: ['#6b3f1d', '#2a160a', '#f3d9a4'] },
+  { id: 'kov', n: 'Zlato a stříbro', f: 'p', w: ['#ffd54a', '#7a5600', '#7a5600'], b: ['#9aa6b4', '#2c333d', '#2c333d'] },
+  { id: 'neon', n: 'Neon', f: 'p', w: ['#0d2233', '#3ef0ff', '#3ef0ff'], b: ['#2d0b28', '#ff4fd8', '#ff4fd8'], gw: 'drop-shadow(0 0 2.5px #3ef0ff)', gb: 'drop-shadow(0 0 2.5px #ff4fd8)' },
+  { id: 'obrysy', n: 'Obrysy', f: 'p', w: ['rgba(255,255,255,.15)', '#1b1b1b', '#1b1b1b'], b: ['#1b1b1b', '#000', '#f5f5f5'], gw: 'none', gb: SH },
+  { id: 'moderni', n: 'Moderní', f: 'm', w: ['#fafafa', '#222', '#222'], b: ['#262626', '#000', '#f0f0f0'] },
+  { id: 'barvy', n: 'Červená a modrá', f: 'm', w: ['#ff5a3c', '#8c1d0a', '#fff'], b: ['#2f5bd8', '#0f2a7a', '#fff'] },
+  { id: 'pastel', n: 'Pastelové', f: 'm', w: ['#fff4c2', '#b08a2e', '#b08a2e'], b: ['#b796ee', '#563592', '#fff'] },
+  { id: 'sklo', n: 'Sklo', f: 'm', w: ['rgba(225,243,255,.9)', '#4d7fa8', '#4d7fa8'], b: ['rgba(18,38,78,.9)', '#9cc6ff', '#9cc6ff'] },
+  { id: 'pismena', n: 'Písmenka', f: 'l', w: ['#fdfaf3', '#2b2420', '#2b2420'], b: ['#2f2926', '#0e0b0a', '#f5ecd9'] },
+  { id: 'kreslene', n: 'Kreslené', f: 'e', w: ['#ffffff', '#333', '#333'], b: ['#4b4f63', '#1b1d26', '#fff'] },
+  { id: 'vesele', n: 'Veselé barvy', f: 'e', w: ['#ffe08a', '#7a5200', '#7a5200'], b: ['#3d7bd9', '#10336e', '#fff'] }
+];
+let FAM = 'p';
+(function defs() {
+  const G = '<g style="fill:var(--pf);stroke:var(--ps);stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round">', base = '<rect x="10.5" y="36" width="24" height="4.5" rx="2"/>';
+  const M = {
+    K: '<path d="M22.5 4v11M17.5 8.5h10" style="fill:none;stroke-width:3"/><path d="M15 36l-1.5-19.5h18L30 36z"/><path d="M15 22h15" style="fill:none;stroke:var(--pd)"/>',
+    Q: '<path d="M14 36l-3-21 6.5 9 5-13 5 13 6.5-9-3 21z"/><circle cx="11" cy="13" r="2.4"/><circle cx="22.5" cy="9" r="2.4"/><circle cx="34" cy="13" r="2.4"/><path d="M14.5 31h16" style="fill:none;stroke:var(--pd)"/>',
+    R: '<path d="M15 36V17h15v19z"/><path d="M12.5 17V8h5v3.5h2.5V8h5v3.5h2.5V8h5v9z"/><path d="M15 22h15" style="fill:none;stroke:var(--pd)"/>',
+    B: '<path d="M22.5 8c7 6 8.5 13 6 22h-12c-2.5-9-1-16 6-22z"/><circle cx="22.5" cy="6" r="2.4"/><path d="M16.5 30h12l1.5 6H15z"/><path d="M25 14l-4 5" style="fill:none;stroke:var(--pd);stroke-width:2"/>',
+    N: '<path d="M14 36c0-5 2.5-8 5.5-10.5L12 23.5 11 19l8-9 2-4 2 4c7 2 10 10 10 26z"/><circle cx="17.8" cy="15.5" r="1.5" style="fill:var(--pd);stroke:none"/>',
+    P: '<circle cx="22.5" cy="14" r="6"/><path d="M15.5 36l3.5-14h7l3.5 14z"/>'
+  };
+  const CZ = { K: 'K', Q: 'D', R: 'V', B: 'S', N: 'J', P: 'P' };
+  const EY = { K: [[19, 28.5], [26, 28.5], 2.4], Q: [[19.3, 27.5], [25.7, 27.5], 2.4], R: [[19, 24.5], [26, 24.5], 2.5], B: [[20.2, 19], [24.8, 19], 1.9], N: [[18.6, 15.2], null, 2.6], P: [[20.4, 12.8], [24.6, 12.8], 1.8] };
+  let h = '';
+  for (const p of 'KQRBNP') {
+    h += `<symbol id="m${p}" viewBox="0 0 45 45">${G}${M[p]}${base}</g></symbol>`;
+    h += `<symbol id="l${p}" viewBox="0 0 45 45"><circle cx="22.5" cy="22.5" r="18.5" style="fill:var(--pf);stroke:var(--ps);stroke-width:2"/><circle cx="22.5" cy="22.5" r="15" style="fill:none;stroke:var(--pd);stroke-width:1;opacity:.45"/><text x="22.5" y="31.5" text-anchor="middle" style="fill:var(--pd);font:800 26px 'Baloo 2',Nunito,sans-serif">${CZ[p]}</text></symbol>`;
+    const e = EY[p], eye = ([x, y], r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" stroke="#111" stroke-width=".8"/><circle cx="${x + r * .25}" cy="${y + r * .15}" r="${r * .5}" fill="#111"/>`;
+    h += `<symbol id="e${p}" viewBox="0 0 45 45"><use href="#p${p}"/>${eye(e[0], e[2])}${e[1] ? eye(e[1], e[2]) : ''}${p === 'K' || p === 'R' ? `<path d="M20 ${e[0][1] + 4}q2.5 2.2 5 0" fill="none" stroke="#111" stroke-width="1" stroke-linecap="round"/>` : ''}</symbol>`;
+  }
+  document.body.insertAdjacentHTML('afterbegin', `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${h}</defs></svg>`);
+})();
+const pieceSVG = p => `<svg class="pc ${C.colorOf(p)}" viewBox="0 0 45 45"><use href="#${FAM}${p.toUpperCase()}"/></svg>`;
+const icon = (p, c) => `<svg class="pc ${c || 'w'}" viewBox="0 0 45 45"><use href="#${FAM}${p}"/></svg>`;
+let skin = store.get('sachy-vzhled-v1', { b: 'drevo', p: 'klasik' });
+function skinVars(B, P) {
+  const v = {};
+  if (B) Object.assign(v, { '--lt': B.lt, '--dk': B.dk, '--lc': B.lc || B.lt, '--dc': B.dc || B.dk, '--bd': B.bd });
+  if (P) {
+    Object.assign(v, { '--wf': P.w[0], '--ws': P.w[1], '--wd': P.w[2], '--bf': P.b[0], '--bs': P.b[1], '--bdd': P.b[2], '--pgw': P.gw || SH, '--pgb': P.gb || SH });
+  }
+  return v;
+}
+const styleStr = v => Object.entries(v).map(([k, x]) => `${k}:${x}`).join(';');
+function applySkin() {
+  const B = BOARDS.find(x => x.id === skin.b) || BOARDS[0], P = PSETS.find(x => x.id === skin.p) || PSETS[0];
+  const v = skinVars(B, P), st = document.documentElement.style;
+  for (const k in v) st.setProperty(k, v[k]);
+  FAM = P.f;
+  document.querySelectorAll('svg.pc:not(.fix) use').forEach(u => { const h = u.getAttribute('href'); if (/^#[pmle][KQRBNP]$/.test(h)) u.setAttribute('href', '#' + FAM + h[2]); });
+}
+applySkin();
 function rays(b, s, t) { const sv = b[s]; b[s] = t; const out = []; C.pieceMoves({ b, turn: 'w', castle: '', ep: -1 }, s, out); b[s] = sv; return [...new Set(out.map(m => m.to))]; }
 function put(b, p, r, ok) { for (let k = 0; k < 300; k++) { const s = ri(r, 64); if (!b[s] && (!ok || ok(s))) { b[s] = p; return s; } } return -1; }
 const midRank = s => (s >> 3) > 0 && (s >> 3) < 7;
@@ -1552,11 +1623,35 @@ function viewMode(m) {
     <details class="rules" open><summary>Jak se to hraje</summary><p>${m.rules}</p></details></div></section>`;
   app.querySelectorAll('.lvl:not(.lock)').forEach(b => b.onclick = () => openGame(m, +b.dataset.i));
 }
+function viewSkin() {
+  stopGame();
+  const mini = B => { const v = skinVars(B); let h = ''; for (let i = 0; i < 16; i++) h += `<i style="background:${((i >> 2) + i) % 2 ? v['--dk'] : v['--lt']}"></i>`; return `<div class="mini" style="box-shadow:0 0 0 3px ${B.bd}">${h}</div>`; };
+  const duo = P => `<div class="duo" style="${styleStr(skinVars(null, P))}"><div style="background:var(--lt)"><svg class="pc w fix" viewBox="0 0 45 45"><use href="#${P.f}K"/></svg></div><div style="background:var(--dk)"><svg class="pc b fix" viewBox="0 0 45 45"><use href="#${P.f}N"/></svg></div></div>`;
+  app.innerHTML = `<section class="band mhead"><div class="wrap"><div class="ic">${icon('B', 'w')}</div><div>
+    <h1>Vzhled</h1><p>Vyber si šachovnici a figurky. Můžeš je libovolně kombinovat, volba platí pro partii i všechny tréninkové hry.</p></div></div></section>
+    <section class="band"><div class="wrap skin"><div class="pv"><div id="sv"></div>
+      <div class="cta"><button class="btn" id="rnd">Náhodná kombinace</button><button class="btn ghost" id="def">Výchozí</button></div></div>
+    <div><h2>Šachovnice</h2><div class="tiles" id="tb">${BOARDS.map(B => `<button class="tile" data-b="${B.id}">${mini(B)}<span>${B.n}</span></button>`).join('')}</div>
+    <h2>Figurky</h2><div class="tiles" id="tp">${PSETS.map(P => `<button class="tile" data-p="${P.id}">${duo(P)}<span>${P.n}</span></button>`).join('')}</div></div></div></section>`;
+  const bd = new Board($('#sv'));
+  bd.pos = C.parseFEN('r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/3P1N2/PPP2PPP/RNBQK2R w KQkq - 1 5');
+  bd.labels = true; bd.lock = true; bd.last = { from: 5, to: 26 }; bd.render();
+  const mark = () => {
+    app.querySelectorAll('[data-b]').forEach(t => t.classList.toggle('on', t.dataset.b === skin.b));
+    app.querySelectorAll('[data-p]').forEach(t => t.classList.toggle('on', t.dataset.p === skin.p));
+  };
+  const set = (k, id) => { skin[k] = id; store.set('sachy-vzhled-v1', skin); applySkin(); bd.render(); mark(); };
+  app.querySelectorAll('[data-b]').forEach(t => t.onclick = () => set('b', t.dataset.b));
+  app.querySelectorAll('[data-p]').forEach(t => t.onclick = () => set('p', t.dataset.p));
+  $('#rnd').onclick = () => { let b, p; do { b = BOARDS[Math.floor(Math.random() * BOARDS.length)].id; p = PSETS[Math.floor(Math.random() * PSETS.length)].id; } while (b === skin.b && p === skin.p); skin.b = b; set('p', p); };
+  $('#def').onclick = () => { skin.b = 'drevo'; set('p', 'klasik'); };
+  mark();
+}
 function route() {
   const h = location.hash.slice(1);
   document.querySelectorAll('.top nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + h || (h !== 'hra' && a.id === 'n-tr' && MODES.some(m => m.id === h))));
   const m = MODES.find(m => m.id === h);
-  if (h === 'hra') viewPlay(); else if (m) viewMode(m); else viewHome(h === 'trenink');
+  if (h === 'hra') viewPlay(); else if (h === 'vzhled') viewSkin(); else if (m) viewMode(m); else viewHome(h === 'trenink');
   if (h !== 'trenink') window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', route);
