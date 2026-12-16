@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Šachový trenažér</title>
+<meta name="claude:search" content="Šachový web pro děti a začátečníky: partie proti počítači se šesti úrovněmi síly a předtahy, nebo ve dvou hráčích, a třicet tréninkových her s postupně těžšími úrovněmi. Pohyb figurek, souřadnice, představivost, paměťové hry, zahájení, úloha osmi dam a procházka jezdce na menších šachovnicích, taktika, maty a koncovky. Dřevěná šachovnice pod sytě modrým pruhem, hvězdičky za každou úroveň.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0e1220);--ink:light-dark(#141a2e,#eef1fa);--mut:light-dark(#566078,#a5aec6);
+--soft:light-dark(#eef2fc,#182036);--line:light-dark(#d9dff0,#2a3352);
+--blue:light-dark(#2347cf,#1b36a3);--blue2:light-dark(#1a389f,#122673);
+--acc:#ff5a3c;--acc2:#e2401f;--gold:#ffbf1f;--ok:#1f9d55;--bad:#e23b3b;
+--lt:#eed8b1;--dk:#b5845a;--rad:16px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Baloo 2",Nunito,sans-serif;line-height:1.05;margin:0}
+a{color:inherit}
+button{font:inherit;cursor:pointer}
+.band{padding-block:clamp(24px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+
+/* horní lišta */
+.top{background:var(--blue2);color:#fff;display:flex;align-items:center;gap:12px;padding:10px max(5vw,16px);position:sticky;top:0;z-index:20}
+.logo{display:flex;align-items:center;gap:10px;text-decoration:none;font:800 22px/1 "Baloo 2",sans-serif}
+.logo svg{width:34px;height:34px}
+.top nav{margin-left:auto;display:flex;gap:4px}
+.top nav a{color:#fff;text-decoration:none;font-weight:700;padding:10px 14px;border-radius:12px;min-height:44px;display:flex;align-items:center}
+.top nav a:hover,.top nav a.on{background:rgba(255,255,255,.14)}
+
+/* hero */
+.hero{background:var(--blue);color:#fff;overflow:hidden}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:center}
+.hero h1{font-size:clamp(36px,5.4vw,58px);font-weight:800}
+.hero p{font-size:18px;max-width:34em;opacity:.92;margin:16px 0 24px}
+.hero .demo{max-width:440px;width:100%;justify-self:center;transform:rotate(-2deg);box-shadow:0 30px 60px rgba(0,0,20,.35);border-radius:14px;overflow:hidden}
+.cta{display:flex;flex-wrap:wrap;gap:12px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:10px 22px;border-radius:14px;border:0;font-weight:800;font-size:17px;text-decoration:none;background:var(--acc);color:#fff;box-shadow:0 4px 0 var(--acc2)}
+.btn:hover{filter:brightness(1.05)}
+.btn:active{transform:translateY(2px);box-shadow:0 2px 0 var(--acc2)}
+.btn.alt{background:#fff;color:var(--blue2);box-shadow:0 4px 0 #c5cff2}
+.btn.ghost{background:var(--soft);color:var(--ink);box-shadow:0 4px 0 var(--line)}
+.btn.sm{min-height:44px;padding:8px 16px;font-size:16px}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.stats{display:flex;gap:28px;margin-top:28px;flex-wrap:wrap}
+.stats div b{display:block;font:800 34px/1 "Baloo 2",sans-serif}
+.stats div span{opacity:.85;font-size:15px}
+
+/* karty režimů */
+.grp{margin-top:36px}
+.grp:first-child{margin-top:0}
+.grp h2{font-size:clamp(26px,3vw,34px);margin-bottom:4px}
+.grp>p{color:var(--mut);margin:0 0 16px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
+.card{display:grid;grid-template-columns:72px minmax(0,1fr);gap:14px;align-items:start;background:var(--soft);border-radius:var(--rad);padding:16px;text-decoration:none;transition:transform .15s}
+.card:hover{transform:translateY(-3px)}
+.card .ic{width:72px;height:72px;border-radius:18px;display:grid;place-items:center}
+.card .ic svg{width:58px;height:58px}
+.card h3{font-size:22px;margin-top:2px}
+.card p{margin:4px 0 10px;color:var(--mut);font-size:15px;line-height:1.4}
+.bar{height:8px;border-radius:8px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--gold);border-radius:8px}
+.card small{display:block;margin-top:6px;font-weight:700;font-size:14px;color:var(--mut)}
+.g1 .ic{background:#ffe1d8}.g2 .ic{background:#d9e4ff}.g3 .ic{background:#ffd9ec}.g4 .ic{background:#d6f2ff}.g5 .ic{background:#fff0c2}.g6 .ic{background:#dcd5ff}
+
+/* úrovně */
+.mhead{background:var(--blue);color:#fff}
+.mhead .wrap{display:grid;grid-template-columns:96px minmax(0,1fr);gap:20px;align-items:center}
+.mhead .ic{width:96px;height:96px;border-radius:24px;background:rgba(255,255,255,.16);display:grid;place-items:center}
+.mhead .ic svg{width:78px;height:78px}
+.mhead h1{font-size:clamp(32px,4.5vw,48px)}
+.mhead p{margin:8px 0 0;max-width:44em;opacity:.92}
+.crumb{margin:0 0 6px;font-weight:700}
+.crumb a{text-decoration:none;opacity:.9}
+.levels{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px}
+.lvl{display:grid;grid-template-columns:52px minmax(0,1fr);gap:12px;align-items:center;text-align:left;background:var(--soft);color:var(--ink);border:0;border-radius:var(--rad);padding:12px 14px;min-height:76px}
+.lvl b{width:52px;height:52px;border-radius:14px;background:var(--blue);color:#fff;display:grid;place-items:center;font:800 24px/1 "Baloo 2",sans-serif}
+.lvl span{font-size:15px;line-height:1.3;font-weight:600}
+.lvl em{display:block;font-style:normal;color:var(--gold);letter-spacing:2px;font-size:18px;line-height:1.2;margin-top:2px}
+.lvl em i{font-style:normal;color:var(--line)}
+.lvl.done b{background:var(--ok)}
+.lvl.lock{opacity:.55;cursor:not-allowed}
+.lvl.lock b{background:var(--mut)}
+.lvl:not(.lock):hover{outline:2px solid var(--blue)}
+
+/* hra */
+.game .wrap{display:grid;grid-template-columns:minmax(0,min(640px,calc(100vh - 130px))) minmax(280px,1fr);gap:clamp(16px,3vw,40px);align-items:start}
+.bcol{width:100%;min-width:280px;position:relative}
+.panel h1{font-size:clamp(28px,3.4vw,40px)}
+.panel .lvn{display:block;font:700 18px/1.3 Nunito,sans-serif;color:var(--mut);margin-top:6px}
+.task{font-size:17px;margin:12px 0}
+.hud{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+.hud div{background:var(--soft);border-radius:14px;padding:8px 14px;min-width:84px}
+.hud b{display:block;font:800 26px/1.1 "Baloo 2",sans-serif}
+.hud span{font-size:13px;color:var(--mut);font-weight:700}
+.msg{min-height:28px;font-weight:700;font-size:17px;margin:10px 0}
+.msg.ok{color:var(--ok)}.msg.bad{color:var(--bad)}.msg.info{color:var(--blue)}
+:root[data-theme=dark] .msg.info{color:#9db3ff}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .msg.info{color:#9db3ff}}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.ask{font:800 clamp(48px,7vw,80px)/1 "Baloo 2",sans-serif;color:var(--acc);margin:8px 0}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:320px}
+.opts button{min-height:56px;border-radius:14px;border:0;background:var(--soft);color:var(--ink);font:800 26px/1 "Baloo 2",sans-serif}
+.opts button:hover{background:var(--line)}
+.tbar{height:12px;border-radius:12px;background:var(--line);overflow:hidden;max-width:420px}
+.tbar i{display:block;height:100%;background:var(--acc);transition:width .1s linear}
+.rules{margin-top:18px;background:var(--soft);border-radius:14px;padding:4px 16px}
+.rules summary{cursor:pointer;font-weight:800;min-height:44px;display:flex;align-items:center}
+.rules p{margin:0 0 12px}
+select{font:inherit;font-size:16px;min-height:44px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);padding:6px 10px}
+label.f{display:grid;gap:4px;font-weight:700;font-size:14px;color:var(--mut)}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:end}
+.moves{background:var(--soft);border-radius:14px;padding:10px 14px;max-height:220px;overflow:auto;font-size:15px;line-height:1.8;margin-top:12px}
+.moves span{display:inline-block;margin-right:8px}
+.moves i{font-style:normal;color:var(--mut);margin-right:3px}
+.capt{min-height:30px;display:flex;flex-wrap:wrap;align-items:center;gap:0;margin:6px 0}
+.capt svg{width:26px;height:26px;margin-right:-6px}
+.capt b{margin-left:12px;font-size:14px}
+
+/* šachovnice */
+.board{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));aspect-ratio:1;width:100%;border-radius:12px;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;box-shadow:0 0 0 6px #6b4528,0 14px 30px rgba(0,0,0,.25)}
+.sq{position:relative;aspect-ratio:1}
+.sq.l{background:var(--lt)}.sq.d{background:var(--dk)}
+.sq .pc{position:absolute;left:4%;top:4%;width:92%;height:92%;pointer-events:none;z-index:2}
+.co{position:absolute;font:800 12px/1 Nunito,sans-serif;z-index:1;pointer-events:none}
+.co.r{left:3px;top:3px}.co.f{right:4px;bottom:3px}
+.sq.l .co{color:var(--dk)}.sq.d .co{color:var(--lt)}
+.sq.last{box-shadow:inset 0 0 0 100px rgba(255,214,0,.33)}
+.sq.sel{box-shadow:inset 0 0 0 100px rgba(35,71,207,.38)}
+.sq.chk{background:radial-gradient(circle,#ff3b3b 0,#ff3b3baa 40%,transparent 72%)}
+.sq.dot::after{content:"";position:absolute;inset:36%;border-radius:50%;background:rgba(20,30,70,.32);z-index:3}
+.sq.cap::after{content:"";position:absolute;inset:4%;border-radius:50%;border:5px solid rgba(20,30,70,.32);z-index:3}
+.sq.att{box-shadow:inset 0 0 0 100px rgba(226,59,59,.30)}
+.sq.hint{box-shadow:inset 0 0 0 100px rgba(31,157,85,.45)}
+.sq.ok{box-shadow:inset 0 0 0 100px rgba(31,157,85,.55)}
+.sq.bad{box-shadow:inset 0 0 0 100px rgba(226,59,59,.6)}
+.sq.miss{box-shadow:inset 0 0 0 5px #ff8a00,inset 0 0 0 100px rgba(255,138,0,.25)}
+.sq.tgt{box-shadow:inset 0 0 0 5px var(--acc)}
+.sq.lit{box-shadow:inset 0 0 0 100px rgba(255,90,60,.75)}
+.sq.pre{box-shadow:inset 0 0 0 100px rgba(255,90,60,.42)}
+.sq.cov{box-shadow:inset 0 0 0 100px rgba(31,157,85,.32)}
+.sq.hole{background:#3b2a1e!important}
+.board{margin:0 auto}
+.board.blind{box-shadow:0 0 0 6px #33405f,0 14px 30px rgba(0,0,0,.25)}
+.board.blind .sq.l{background:#4a5878}.board.blind .sq.d{background:#3f4c6b}
+.q{font-size:20px;font-weight:700;margin:8px 0 12px;line-height:1.35}
+.q b{color:var(--acc);font-family:"Baloo 2",sans-serif;font-size:26px}
+.opts.txt{max-width:420px}
+.opts.txt button{font:800 18px/1.2 Nunito,sans-serif;padding:8px}
+.opts button.ok{background:var(--ok);color:#fff}.opts button.bad{background:var(--bad);color:#fff}
+.pal{display:grid;grid-template-columns:repeat(6,minmax(0,52px));gap:6px;margin:8px 0}
+.pal button{aspect-ratio:1;border:0;border-radius:12px;background:var(--soft);padding:4px;min-height:44px}
+.pal button.on{outline:3px solid var(--acc);background:var(--line)}
+.pal svg{width:100%;height:100%}
+.note{font-size:14px;color:var(--mut);margin:4px 0}
+.mk{position:absolute;inset:14%;width:72%;height:72%;z-index:1;pointer-events:none}
+.pick{position:absolute;inset:30%;border-radius:50%;background:var(--acc);box-shadow:0 0 0 3px #fff;z-index:3;pointer-events:none}
+.flag{position:absolute;inset:12%;border-radius:50%;border:6px solid var(--acc);background:rgba(255,90,60,.2);z-index:1}
+.lbl{position:absolute;inset:0;display:grid;place-items:center;font:800 clamp(14px,3vw,24px)/1 "Baloo 2",sans-serif;color:#fff;text-shadow:0 1px 3px #000;z-index:4;pointer-events:none}
+.dragp{position:fixed;left:0;top:0;pointer-events:none;z-index:100}
+.dragp svg{width:100%;height:100%}
+.pc.w{--pf:#fdfaf3;--ps:#2b2420;--pd:#2b2420}
+.pc.b{--pf:#2f2926;--ps:#0e0b0a;--pd:#e8dfd0}
+.pc{filter:drop-shadow(0 2px 1px rgba(0,0,0,.28))}
+
+/* překryv s výsledkem */
+.over{position:absolute;inset:0;display:grid;place-items:center;background:rgba(10,16,40,.55);z-index:30;border-radius:12px;padding:16px}
+.over .box{background:var(--bg);color:var(--ink);border-radius:20px;padding:24px;text-align:center;max-width:340px;width:100%;box-shadow:0 20px 50px rgba(0,0,0,.35)}
+.over h2{font-size:34px}
+.over .st{font-size:48px;letter-spacing:6px;color:var(--gold);line-height:1.2;margin:6px 0}
+.over .st i{font-style:normal;color:var(--line)}
+.over p{margin:6px 0 16px}
+.over .btns{justify-content:center;margin:0}
+.promo{display:flex;gap:8px;justify-content:center}
+.promo button{width:64px;height:64px;border-radius:14px;border:0;background:var(--soft)}
+.promo svg{width:54px;height:54px}
+
+footer{background:var(--blue2);color:#fff}
+footer p{margin:0;opacity:.85;font-size:15px}
+
+@media(max-width:860px){
+ .hero .wrap{grid-template-columns:minmax(0,1fr)}
+ .hero .demo{max-width:340px}
+ .game .wrap{grid-template-columns:minmax(0,1fr)}
+ .bcol{width:min(100%,560px);margin:0 auto;min-width:0}
+}
+@media(max-width:520px){.mhead .wrap{grid-template-columns:minmax(0,1fr)}.mhead .ic{width:72px;height:72px}.mhead .ic svg{width:58px;height:58px}.top nav a{padding:10px 8px}.logo span{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.hero .demo{transform:none}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+<symbol id="pK" viewBox="0 0 45 45"><g style="fill:var(--pf);stroke:var(--ps);stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round">
+<path d="M22.5 5v8M18.5 8.5h8" style="fill:none;stroke-width:2.4"/>
+<path d="M22.5 25.5c3.5-5 4.5-9 0-12.5-4.5 3.5-3.5 7.5 0 12.5z"/>
+<path d="M12 36.5c-4.5-4.5-6.5-10.5-3.5-14.5 3-3.5 8.5-3 11.5 1.5l2.5 3.5 2.5-3.5c3-4.5 8.5-5 11.5-1.5 3 4 1 10-3.5 14.5z"/>
+<path d="M10 40c0-2 1-3.5 2.5-3.5h20c1.5 0 2.5 1.5 2.5 3.5z"/>
+<path d="M13.5 32h18" style="fill:none;stroke:var(--pd)"/></g></symbol>
+<symbol id="pQ" viewBox="0 0 45 45"><g style="fill:var(--pf);stroke:var(--ps);stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round">
+<path d="M12 36.5L9 17l7 9-.5-13 4 12 3-14 3 14 4-12-.5 13 7-9-3 19.5z"/>
+<circle cx="9" cy="15" r="2.4"/><circle cx="15.5" cy="11" r="2.4"/><circle cx="22.5" cy="9" r="2.4"/><circle cx="29.5" cy="11" r="2.4"/><circle cx="36" cy="15" r="2.4"/>
+<path d="M10 40c0-2 1-3.5 2.5-3.5h20c1.5 0 2.5 1.5 2.5 3.5z"/>
+<path d="M13 32h19" style="fill:none;stroke:var(--pd)"/></g></symbol>
+<symbol id="pR" viewBox="0 0 45 45"><g style="fill:var(--pf);stroke:var(--ps);stroke-width:1.5;stroke-linejoin:round">
+<path d="M9 40h27v-4H9z"/><path d="M12 36l1.5-4h18l1.5 4z"/><path d="M14 32V18h17v14z"/>
+<path d="M12.5 18l2-3h16l2 3z"/><path d="M12.5 15V8.5h4.2v3h3.6v-3h4.4v3h3.6v-3h4.2V15z"/>
+<path d="M14 21h17M14 29h17" style="fill:none;stroke:var(--pd)"/></g></symbol>
+<symbol id="pB" viewBox="0 0 45 45"><g style="fill:var(--pf);stroke:var(--ps);stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round">
+<path d="M10 40c1-3 3-4.5 6-4.5h13c3 0 5 1.5 6 4.5z"/>
+<path d="M15.5 35.5c.5-4 2.5-7.5 3-9h8c.5 1.5 2.5 5 3 9z"/>
+<path d="M16 26.5h13v-3H16z"/>
+<path d="M22.5 8.5c-5 4-7.5 8.5-7.5 11.5 0 2.5 1.5 3.5 3.5 3.5h8c2 0 3.5-1 3.5-3.5 0-3-2.5-7.5-7.5-11.5z"/>
+<circle cx="22.5" cy="6.5" r="2.3"/>
+<path d="M25.5 12.5l-4.5 5.5" style="fill:none;stroke:var(--pd);stroke-width:2"/></g></symbol>
+<symbol id="pN" viewBox="0 0 45 45"><g style="fill:var(--pf);stroke:var(--ps);stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round">
+<path d="M11.5 40h23.5c0-7.5-.5-13.5-3-19-2-4.5-5.5-8.5-9.5-10l-.6-4.2-3.1 3.6c-3.5 1.5-6 4.5-8 8.5l-3 5.6c-.7 1.5.5 3 2 3 1 0 2-.5 2.8-1.2l2.4-2c2-.3 3.5-1 4.6-2.3-.5 3.5-3.6 6-6.1 8.5-2.5 2.5-3.5 5.5-2.5 9.5z"/>
+<circle cx="18.6" cy="15.2" r="1.4" style="fill:var(--pd);stroke:none"/>
+<path d="M27 13.5c3 3 4.8 8.5 5 16" style="fill:none;stroke:var(--pd)"/>
+<path d="M10.5 40h25" style="fill:none"/></g></symbol>
+<symbol id="pP" viewBox="0 0 45 45"><g style="fill:var(--pf);stroke:var(--ps);stroke-width:1.5;stroke-linejoin:round">
+<circle cx="22.5" cy="13" r="5.2"/>
+<path d="M18.5 23.5h8c1 3.5 3 6 4.5 9.5H14c1.5-3.5 3.5-6 4.5-9.5z"/>
+<path d="M16.8 19.5h11.4c1.2 0 1.8 1.5.8 2.4l-1.8 1.6h-9.4L16 21.9c-1-.9-.4-2.4.8-2.4z"/>
+<path d="M11 40c0-4 2-7 5-7h13c3 0 5 3 5 7z"/></g></symbol>
+<symbol id="star" viewBox="0 0 24 24"><path d="M12 1.8l3 6.6 7.2.8-5.4 4.9 1.5 7.1L12 17.6l-6.3 3.6 1.5-7.1L1.8 9.2 9 8.4z" fill="#ffc21f" stroke="#b86e00" stroke-width="1.2" stroke-linejoin="round"/><path d="M9.5 9.5l2.5-5" stroke="#fff6c8" stroke-width="1.4" stroke-linecap="round" fill="none"/></symbol>
+<symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="currentColor"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" fill="none" stroke="currentColor" stroke-width="2.4"/></symbol>
+</defs>
+</svg>
+
+<header class="top">
+  <a class="logo" href="#"><svg class="pc w" viewBox="0 0 45 45"><use href="#pN"/></svg><span>Šachový trenažér</span></a>
+  <nav><a href="#hra" id="n-hra">Hrát partii</a><a href="#trenink" id="n-tr">Trénink</a></nav>
+</header>
+<main id="app"><section class="band"><p>Načítám šachovnici…</p></section></main>
+<footer class="band"><div class="wrap"><p>Postup a hvězdičky se ukládají jen v tomto prohlížeči.</p></div></footer>
+
+<script src="engine.js"></script>
+<script src="puzzles.js"></script>
+<script src="puzzles2.js"></script>
+<script src="kpk.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
