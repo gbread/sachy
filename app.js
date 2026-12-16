@@ -1,5 +1,5 @@
 {
-const C = window.Chess, PZ = Object.assign({}, window.PUZZLES, window.PUZZLES2);
+const C = window.Chess, PZ = Object.assign({}, window.PUZZLES, window.PUZZLES3);
 const $ = s => document.querySelector(s);
 const app = $('#app');
 
@@ -635,51 +635,70 @@ MODES.push({
 /* 7.–10. Úlohy ze sbírky */
 function mirror(p) { const q = emptyPos(); for (let s = 0; s < 64; s++) { const c = p.b[s]; q.b[s ^ 56] = c ? (c < 'a' ? c.toLowerCase() : c.toUpperCase()) : ''; } q.turn = C.opp(p.turn); return q; }
 const mirSol = s => C.sqName(C.sqIdx(s.slice(0, 2)) ^ 56) + C.sqName(C.sqIdx(s.slice(2, 4)) ^ 56) + s.slice(4);
+const uciOf = m => C.sqName(m.from) + C.sqName(m.to) + (m.promo || '');
+const byUci = (p, u) => C.legalMoves(p).find(m => uciOf(m) === u) || C.legalMoves(p).find(m => uciOf(m) === u.slice(0, 4) + 'Q');
+const matW = b => b.reduce((a, p) => a + (p && p !== 'X' ? (C.colorOf(p) === 'w' ? 1 : -1) * PV[p.toUpperCase()] : 0), 0);
 function puzzleMode(def) {
   return Object.assign({
     start(x) {
-      const set = (PZ[def.set] || [])[x.li] || [], r = x.rng, bd = x.board, L = x.lv;
+      const set = (PZ[def.set] || [])[x.li] || [], r = x.rng, bd = x.board;
       const list = shuffle(set.slice(), r).slice(0, def.per);
-      let i = 0, errs = 0, failed = 0, tryN = 0, stage = 0, pos, sol, flip, start;
+      let i = 0, errs = 0, failed = 0, tryN = 0, stage = 0, k = 0, pos, sol, line, flip, me, m0;
       function load() {
-        const P = list[i]; flip = x.li >= 2 && r() < .45;
-        pos = C.parseFEN(P.fen); sol = P.sol || []; if (flip) { pos = mirror(pos); sol = sol.map(mirSol); }
-        start = pos; tryN = 0; stage = 0;
-        bd.flip = flip; bd.pos = pos; bd.last = null; bd.cls = {}; bd.marks = {}; bd.check = -1; bd.lock = false; bd.render();
+        const P = list[i]; flip = !P.w && x.li >= 2 && r() < .45;
+        pos = C.parseFEN(P.fen); sol = P.sol || []; line = (P.line || []).map(u => u.split('|'));
+        if (flip) { pos = mirror(pos); sol = sol.map(mirSol); line = line.map(a => a.map(mirSol)); }
+        tryN = 0; stage = 0; k = 0; me = pos.turn; m0 = matW(pos.b) * (me === 'w' ? 1 : -1);
+        bd.size(P.w || 8); bd.flip = flip; bd.pos = pos; bd.last = null; bd.cls = {}; bd.marks = {}; bd.check = -1; bd.lock = false; bd.render();
         x.hud([['Úloha', `${i + 1}/${list.length}`], ['Chyby', errs]]);
-        x.msg(`Hraje ${pos.turn === 'w' ? 'bílý' : 'černý'}. ${def.ask}`, 'info');
+        x.msg(`Hraje ${me === 'w' ? 'bílý' : 'černý'}${P.w ? ` na šachovnici ${P.w}×${P.w}` : ''}. ${def.ask}`, 'info');
       }
       const chk = () => { bd.check = C.inCheck(bd.pos) ? C.kingSq(bd.pos.b, bd.pos.turn) : -1; };
-      bd.movable = s => legalTo(bd.pos, s);
+      const isGood = (before, after, m) => line.length ? line[k].includes(uciOf(m)) || line[k].includes(uciOf(m).slice(0, 4)) || C.isMate(after) : def.check(before, after, m, C.sqName(m.from) + C.sqName(m.to), sol, stage);
+      bd.movable = s => bd.pos.turn === me ? legalTo(bd.pos, s) : null;
       bd.onMove = (f, t) => {
         const m = findMove(bd.pos, f, t); if (!m) return bd.render();
-        const before = bd.pos, after = C.make(before, m), code = C.sqName(f) + C.sqName(t);
-        const correct = def.check(before, after, m, code, sol, stage);
+        const before = bd.pos, after = C.make(before, m);
+        const correct = isGood(before, after, m);
         bd.pos = after; bd.last = m; chk(); bd.render(); snd.move();
         if (!correct) {
           errs++; tryN++; snd.bad(); bd.lock = true;
-          x.msg(tryN >= 2 ? 'Ani tohle není ono. Ukážu ti řešení.' : 'To není ono. Zkus to znovu.', 'bad');
+          x.msg(tryN >= 2 ? 'Ani tohle není ono. Ukážu ti správný tah.' : (k > 0 ? 'Tohle výhodu nedotáhne. Zkus jiný tah.' : 'To není ono. Zkus to znovu.'), 'bad');
           x.later(() => {
             bd.pos = before; bd.last = null; chk(); bd.lock = false;
-            if (tryN >= 2) { failed++; bd.cls = {}; const mm = C.legalMoves(before).find(q => def.check(before, C.make(before, q), q, C.sqName(q.from) + C.sqName(q.to), sol, stage)); if (mm) { bd.cls[mm.from] = 'hint'; bd.cls[mm.to] = 'hint'; } bd.render(); x.msg('Správný tah je vyznačený zeleně. Zahraj ho.', 'info'); tryN = -99; }
+            if (tryN >= 2) { failed++; bd.cls = {}; const mm = C.legalMoves(before).find(q => isGood(before, C.make(before, q), q)); if (mm) { bd.cls[mm.from] = 'hint'; bd.cls[mm.to] = 'hint'; } bd.render(); x.msg('Správný tah je vyznačený zeleně. Zahraj ho.', 'info'); tryN = -99; }
             else bd.render();
             x.hud([['Úloha', `${i + 1}/${list.length}`], ['Chyby', errs]]);
           }, 900);
           return;
         }
         bd.cls = {};
-        if (def.after && stage === 0 && def.after(x, after, m)) { stage = 1; return; }
-        solved(after, m);
+        if (!line.length) {
+          if (def.after && stage === 0 && def.after(x, after, m)) { stage = 1; return; }
+          return solved(after, m);
+        }
+        if (k === 0 && def.onKey) def.onKey(bd, after, m);
+        k++; tryN = 0;
+        if (k >= line.length || C.isMate(after)) return solved(after, m);
+        // počítač odpoví nejlepším tahem (spočítaným předem do hloubky)
+        bd.lock = true; x.msg(k === 1 ? `${def.key || 'Dobrý tah!'} ${def.wait || 'Soupeř hledá nejlepší obranu…'}` : 'Ano! Soupeř odpovídá…', 'ok');
+        x.later(() => {
+          const rm = byUci(bd.pos, line[k][0]); if (!rm) return solved(bd.pos, m);
+          bd.pos = C.make(bd.pos, rm); bd.last = rm; chk(); bd.cls = {}; bd.render(); snd.move(); k++;
+          if (k >= line.length) return solved(bd.pos, rm);
+          bd.lock = false; x.msg(def.next || 'Soupeř se brání. Dotáhni výhodu do konce!', 'info');
+        }, 750);
       };
       function solved(after, m) {
         snd.ok(); bd.lock = true;
         if (def.show) def.show(bd, after, m, list[i], flip);
-        x.msg(def.good, 'ok'); i++;
+        const gain = matW(after.b) * (me === 'w' ? 1 : -1) - m0;
+        x.msg(def.good + (line.length && gain > 0 ? ` Získal jsi ${gain} ${pl(gain, 'bod', 'body', 'bodů')} materiálu.` : ''), 'ok'); i++;
         x.later(() => {
           if (i < list.length) return load();
           if (failed * 2 > list.length) return x.lose(`Vyřešeno ${list.length - failed} z ${list.length}. Zkus to znovu.`);
           x.win(errs === 0 ? 3 : errs <= 2 ? 2 : 1, `Úloh: ${list.length}, chyby: ${errs}.`);
-        }, 1300);
+        }, 1700);
       }
       x.solved = solved;
       if (!list.length) return x.msg('Úlohy chybí.', 'bad');
@@ -690,20 +709,18 @@ function puzzleMode(def) {
 const setDesc = sp => `<b>${sp}</b>`;
 MODES.push(puzzleMode({
   id: 'volna', grp: 5, ic: 'R', name: 'Volná figurka', short: 'Najdi figurku, kterou můžeš sebrat zadarmo. Pozor na kryté figurky!',
-  rules: 'Na tahu jsi ty. Jedna soupeřova figurka je volná: nikdo ji nekryje, nebo má větší cenu než ta, kterou ji bereš. Seber ji. Ostatní braní jsou pasti, protože soupeř by ti figurku vzal zpět. Hodnota figurek: pěšec 1, jezdec a střelec 3, věž 5, dáma 9. Od třetí úrovně občas hraješ za černé.',
-  set: 'volna', per: 4, ask: 'Která figurka je zadarmo?', good: 'Ano, ta byla zadarmo!',
-  levels: ['V','S','J','D','V+J','D+S','V+S+J','plná sestava','velká pozice','hodně figurek'].map(t => ({ t })),
-  desc: (L, i) => `Čtyři pozice. ${i < 4 ? 'Útočí ' + ['věž', 'střelec', 'jezdec', 'dáma'][i] + '.' : 'Útočí víc figurek najednou, kontroluj kryté figurky.'}`,
-  check: (b, a, m, code, sol) => sol.includes(code + (m.promo && m.promo !== 'Q' ? m.promo : '')) || sol.includes(code)
+  rules: 'Materiál je na začátku vyrovnaný. Jedna soupeřova figurka je ale volná: nikdo ji nekryje, nebo má větší cenu než ta, kterou ji bereš. Seber ji. Ostatní braní jsou pasti, soupeř by ti figurku vzal zpět. Počítač za soupeře odpovídá nejlepším tahem, takže úloha končí, až je zisk jistý. První úrovně jsou na malé šachovnici. Hodnota figurek: pěšec 1, jezdec a střelec 3, věž 5, dáma 9.',
+  set: 'volna', per: 4, ask: 'Která figurka je zadarmo?', good: 'Ano, ta byla zadarmo!', key: 'Sebráno!',
+  levels: [...Array(10)].map((_, i) => ({ i })),
+  desc: (L, i) => ['Šachovnice 5×5: věž a střelec proti věži a jezdci.', 'Šachovnice 5×5: dáma a jezdec proti dámě a střelci.', 'Šachovnice 6×6: věž a jezdec.', 'Šachovnice 6×6: dáma a střelec.', 'Šachovnice 6×6: věž, střelec a jezdec na každé straně.', 'Věž a jezdec s pěšci.', 'Dáma a střelec s pěšci.', 'Věž, střelec a jezdec s pěšci.', 'Skoro plná pozice.', 'Plná pozice, pastí je hodně.'][i]
 }));
 MODES.push(puzzleMode({
   id: 'vidlicka', grp: 5, ic: 'N', name: 'Vidlička', short: 'Napadni jedním tahem dvě figurky najednou. Soupeř zachrání jen jednu.',
-  rules: 'Vidlička je tah, kterým napadneš dvě soupeřovy figurky naráz. Soupeř může zachránit jen jednu. Najdi pole, odkud tvoje figurka napadne dvě cenné figurky (krále, dámu, věž nebo nekrytou figurku) a kde ji nikdo nemůže sebrat.',
-  set: 'vidlicka', per: 4, ask: 'Najdi vidličku.', good: 'Vidlička! Napadáš dvě figurky.',
-  levels: ['J','J','J','P','S','V','D','J+S','mix','mix'].map(t => ({ t })),
-  desc: (L, i) => `Vidličku dává ${['jezdec', 'jezdec', 'jezdec', 'pěšec', 'střelec', 'věž', 'dáma', 'jezdec', 'kterákoli figurka', 'kterákoli figurka'][i]}.${i >= 2 ? ' Kolem stojí další figurky.' : ''}`,
-  check: (b, a, m, code, sol) => sol.includes(code),
-  show(bd, after, m) { C.attacksFrom(after.b, m.to).forEach(s => { const q = after.b[s]; if (q && C.colorOf(q) !== C.colorOf(after.b[m.to])) bd.cls[s] = 'tgt'; }); bd.render(); }
+  rules: 'Vidlička je tah, kterým napadneš dvě soupeřovy figurky naráz. Materiál je na začátku vyrovnaný, takže vyhraná figurka rozhodne. Najdi vidličku. Počítač pak za soupeře zahraje nejlepší obranu a ty seber, co zůstalo nekryté. Úloha končí, až máš figurku opravdu v kapse. První úrovně jsou na malé šachovnici.',
+  set: 'vidlicka', per: 4, ask: 'Najdi vidličku.', good: 'Vidlička vyšla!', key: 'Vidlička!', next: 'Teď seber figurku, kterou soupeř nezachránil.',
+  levels: [...Array(10)].map((_, i) => ({ i })),
+  desc: (L, i) => ['Šachovnice 5×5: jezdec napadne krále a věž.', 'Šachovnice 5×5: jezdec proti dámě.', 'Šachovnice 6×6: jezdcova vidlička.', 'Šachovnice 6×6: vidlička střelcem.', 'Šachovnice 6×6: vidlička dámou.', 'Jezdec s pěšci na velké šachovnici.', 'Vidlička pěšcem.', 'Jezdec v pozici s dámami.', 'Vidličku dává kterákoli figurka.', 'Plná pozice, vidlička je dobře schovaná.'][i],
+  onKey(bd, after, m) { C.attacksFrom(after.b, m.to).forEach(s => { const q = after.b[s]; if (q && q !== 'X' && C.colorOf(q) !== C.colorOf(after.b[m.to])) bd.cls[s] = 'tgt'; }); bd.render(); }
 }));
 const mateCheck = (b, a) => C.isMate(a);
 MODES.push(puzzleMode({
@@ -734,15 +751,53 @@ MODES.push(puzzleMode({
 }));
 
 /* 11. Mat osamělému králi */
+/* přesný výpočet koncovky král + figurka proti králi na malé šachovnici (tabulka vzdáleností k matu) */
+const KXK = {};
+function kxkTable(w, T) {
+  const id = w + T; if (KXK[id]) return KXK[id];
+  const R = region(w, w), n = R.length, at = new Map(R.map((s, i) => [s, i])), base = walls(w, w), N = n * n * n;
+  const ix = (a, b, c) => (a * n + b) * n + c;
+  const W = new Int16Array(N).fill(-1), B = new Int16Array(N).fill(-1), okW = new Uint8Array(N), okB = new Uint8Array(N);
+  const sucW = new Array(N), sucB = new Array(N);
+  for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) for (let c = 0; c < n; c++) {
+    if (a === b || a === c || b === c) continue;
+    const A = R[a], Cc = R[c]; if (Math.abs((A >> 3) - (Cc >> 3)) <= 1 && Math.abs((A & 7) - (Cc & 7)) <= 1) continue;
+    const bb = base.slice(); bb[A] = 'K'; bb[R[b]] = T; bb[Cc] = 'k'; const k = ix(a, b, c);
+    const pw = { b: bb, turn: 'w', castle: '', ep: -1, half: 0, full: 1, variant: '' };
+    if (!C.inCheck(pw, 'b')) { okW[k] = 1; sucW[k] = C.legalMoves(pw).map(m => { const t = at.get(m.to); return m.from === A ? ix(t, b, c) : ix(a, t, c); }); }
+    const pb = { ...pw, turn: 'b' };
+    if (!C.inCheck(pb, 'w')) {
+      okB[k] = 1; const ms = C.legalMoves(pb);
+      if (!ms.length) { if (C.inCheck(pb, 'b')) B[k] = 0; sucB[k] = []; }
+      else sucB[k] = ms.map(m => m.to === R[b] ? -2 : ix(a, b, at.get(m.to)));
+    }
+  }
+  for (let p = 1, ch = true; ch && p < 400; p += 2) {
+    ch = false;
+    for (let k = 0; k < N; k++) if (okW[k] && W[k] < 0 && sucW[k].some(t => B[t] === p - 1)) { W[k] = p; ch = true; }
+    for (let k = 0; k < N; k++) if (okB[k] && B[k] < 0 && sucB[k].length && sucB[k].every(t => t >= 0 && W[t] >= 0 && W[t] <= p)) { B[k] = p + 1; ch = true; }
+  }
+  const key = pos => ix(at.get(pos.b.indexOf('K')), at.get(pos.b.indexOf(T)), at.get(pos.b.indexOf('k')));
+  return (KXK[id] = { W, B, key, has: pos => pos.b.indexOf(T) >= 0 && pos.b.filter(c => c && c !== 'X').length === 3 });
+}
 MODES.push({
   id: 'konec', grp: 6, ic: 'K', name: 'Dej mat králi', short: 'Zatlač osamělého krále k okraji a dej mu mat proti počítači.',
-  rules: 'Proti tobě hraje počítač jen s králem. Zatlač ho ke kraji šachovnice a dej mat v daném počtu tahů. Pozor na pat: když král nemá kam táhnout a není v šachu, je to remíza. Nenechávej figurky nekryté vedle krále.',
+  rules: 'Proti tobě hraje počítač jen s králem a brání se, jak nejlépe umí. Zatlač ho ke kraji šachovnice a dej mat v daném počtu tahů. Na malých šachovnicích počítač zná přesně nejrychlejší mat i nejlepší obranu, takže víš, o kolik tahů jsi byl pomalejší. Pozor na pat: když král nemá kam táhnout a není v šachu, je to remíza. Nenechávej figurky nekryté vedle krále.',
   noVar: false,
-  levels: [{w:'QQ',lim:10},{w:'QR',lim:12},{w:'RR',lim:16},{w:'Q',lim:20},{w:'R',lim:32},{w:'BB',lim:45}],
-  desc: L => `Máš ${L.w.split('').map(c => NOM[c]).join(' a ').replace('dáma a dáma', 'dvě dámy').replace('věž a věž', 'dvě věže').replace('střelec a střelec', 'dva střelce')} a krále. Dej mat do ${L.lim} tahů.`,
+  levels: [{w:'Q',n:5},{w:'R',n:5},{w:'Q',n:6},{w:'QQ',lim:10},{w:'QR',lim:12},{w:'R',n:6},{w:'RR',lim:16},{w:'Q',lim:20},{w:'R',lim:32},{w:'BB',lim:45}],
+  desc: L => `Máš ${L.w.split('').map(c => NOM[c]).join(' a ').replace('dáma a dáma', 'dvě dámy').replace('věž a věž', 'dvě věže').replace('střelec a střelec', 'dva střelce')} a krále${L.n ? ` na šachovnici ${L.n}×${L.n}. Počítač se brání dokonale` : `. Dej mat do ${L.lim} tahů`}.`,
   start(x) {
-    const L = x.lv, r = x.rng, bd = x.board; let pos;
-    for (let k = 0; k < 1000; k++) {
+    const L = x.lv, r = x.rng, bd = x.board, S = L.n || 8, T = L.n ? kxkTable(L.n, L.w) : null; let pos, opt = 0, lim = L.lim;
+    bd.size(S);
+    if (T) {
+      const R = region(S, S); let bestD = 0, cands = [];
+      for (let k = 0; k < 400; k++) {
+        const p = emptyPos(); p.b = walls(S, S); const sh = shuffle(R.slice(), r); p.b[sh[0]] = 'K'; p.b[sh[1]] = L.w; p.b[sh[2]] = 'k';
+        const v = T.W[T.key(p)]; if (v < 0) continue; if (C.attacked(p.b, sh[1], 'b') && !C.attacked(p.b, sh[1], 'w')) continue;
+        cands.push([p, v]); if (v > bestD) bestD = v;
+      }
+      cands = cands.filter(c => c[1] >= bestD * .7); [pos, opt] = cands[ri(r, cands.length)]; opt = (opt + 1) / 2; lim = opt + Math.max(3, Math.ceil(opt * .6));
+    } else for (let k = 0; k < 1000; k++) {
       const p = emptyPos(), b = p.b;
       const bk = (2 + ri(r, 4)) * 8 + 2 + ri(r, 4); b[bk] = 'k';
       put(b, 'K', r); for (const c of L.w) put(b, c, r, c === 'B' ? s => !b.includes('B') || ((s >> 3) + (s & 7)) % 2 !== ((b.indexOf('B') >> 3) + (b.indexOf('B') & 7)) % 2 : null);
@@ -751,24 +806,45 @@ MODES.push({
       pos = p; break;
     }
     let n = 0, hinted = false; bd.pos = pos;
-    const hud = () => x.hud([['Tah', `${n}/${L.lim}`]]);
+    const hud = () => x.hud(T ? [['Tah', `${n}/${lim}`], ['Nejrychlejší mat', `${opt} ${pl(opt, 'tah', 'tahy', 'tahů')}`]] : [['Tah', `${n}/${lim}`]]);
     const paint = () => { bd.check = C.inCheck(bd.pos) ? C.kingSq(bd.pos.b, bd.pos.turn) : -1; bd.render(); hud(); };
+    const exact = p => T && T.has(p);
+    // černý: nejdelší odpor podle tabulky, jinak hluboký výpočet
+    function blackMove() {
+      const p = bd.pos;
+      if (exact(p)) {
+        let best = null, bv = -1;
+        for (const m of C.legalMoves(p)) { const a = C.make(p, m); if (!exact(a)) return Promise.resolve(m); const v = T.W[T.key(a)]; if (v < 0) return Promise.resolve(m); if (v > bv) { bv = v; best = m; } }
+        return Promise.resolve(best);
+      }
+      return think(p, { depth: 7, time: 1500 });
+    }
+    function whiteHint() {
+      const p = bd.pos;
+      if (exact(p)) { let best = null, bv = 1e9; for (const m of C.legalMoves(p)) { const a = C.make(p, m); if (C.isMate(a)) return Promise.resolve(m); if (!exact(a)) continue; const v = T.B[T.key(a)]; if (v >= 0 && v < bv) { bv = v; best = m; } } return Promise.resolve(best); }
+      return think(p, { depth: 6, time: 1500 });
+    }
     bd.movable = s => bd.pos.turn === 'w' ? legalTo(bd.pos, s) : null;
     bd.onMove = (f, t) => {
       const m = findMove(bd.pos, f, t); bd.pos = C.make(bd.pos, m); bd.last = m; bd.cls = {}; n++; snd.move(); paint();
       if (end()) return;
-      bd.lock = true; x.msg('Černý přemýšlí…', 'info');
-      think(bd.pos, { depth: 3, time: 700 }).then(bm => {
+      bd.lock = true; x.msg('Černý hledá nejlepší obranu…', 'info');
+      blackMove().then(bm => {
         if (!x.alive()) return;
         bd.pos = C.make(bd.pos, bm); bd.last = bm; bd.lock = false; snd.move(); paint();
         if (end()) return;
-        x.msg(n >= L.lim ? '' : 'Jsi na tahu.', 'info');
-        if (n >= L.lim) x.lose(`Za ${L.lim} tahů se mat nepovedl. Zkus krále víc zatlačit ke kraji.`);
+        let left = '';
+        if (exact(bd.pos)) { const v = T.W[T.key(bd.pos)]; if (v > 0) left = ` Mat jde dát nejrychleji za ${(v + 1) / 2} ${pl((v + 1) / 2, 'tah', 'tahy', 'tahů')}.`; }
+        x.msg(n >= lim ? '' : 'Jsi na tahu.' + left, 'info');
+        if (n >= lim) x.lose(`Za ${lim} tahů se mat nepovedl. Zkus krále víc zatlačit ke kraji.`);
       });
     };
     function end() {
       const p = bd.pos;
-      if (C.isMate(p)) { const s = n <= L.lim * .6 ? 3 : n <= L.lim * .8 ? 2 : 1; x.win(hinted ? Math.min(2, s) : s, `Mat za ${n} ${pl(n, 'tah', 'tahy', 'tahů')}!`); return true; }
+      if (C.isMate(p)) {
+        const s = T ? (n <= opt + 1 ? 3 : n <= opt + Math.ceil((lim - opt) / 2) ? 2 : 1) : (n <= lim * .6 ? 3 : n <= lim * .8 ? 2 : 1);
+        x.win(hinted ? Math.min(2, s) : s, `Mat za ${n} ${pl(n, 'tah', 'tahy', 'tahů')}!${T ? ` Nejrychlejší možný mat byl za ${opt}.` : ''}`); return true;
+      }
       if (!C.hasLegal(p)) { x.lose('Pat! Černý král nemá kam táhnout, ale není v šachu. To je remíza.'); return true; }
       if (C.insufficient(p.b) || !p.b.some(c => c && 'QRP'.includes(c)) && p.b.filter(c => c === 'B' || c === 'N').length < 2) { x.lose('Černý král ti sebral figurku a mat už dát nejde.'); return true; }
       return false;
@@ -776,9 +852,9 @@ MODES.push({
     const e = x.extra('<div class="btns"><button class="btn ghost sm" id="hint">Poradit tah</button></div>');
     e.querySelector('#hint').onclick = () => {
       if (bd.pos.turn !== 'w' || bd.lock) return; hinted = true;
-      think(bd.pos, { depth: 4, time: 1200 }).then(m => { if (!m || !x.alive()) return; bd.cls = { [m.from]: 'hint', [m.to]: 'hint' }; bd.render(); x.msg('Doporučený tah je zeleně. S nápovědou nejvýš dvě hvězdičky.', 'info'); });
+      whiteHint().then(m => { if (!m || !x.alive()) return; bd.cls = { [m.from]: 'hint', [m.to]: 'hint' }; bd.render(); x.msg('Doporučený tah je zeleně. S nápovědou nejvýš dvě hvězdičky.', 'info'); });
     };
-    x.msg('Jsi na tahu. Zatlač krále ke kraji.', 'info');
+    x.msg(T ? `Jsi na tahu. Mat jde dát nejrychleji za ${opt} ${pl(opt, 'tah', 'tahy', 'tahů')}.` : 'Jsi na tahu. Zatlač krále ke kraji.', 'info');
     paint();
   }
 });
@@ -1424,19 +1500,17 @@ MODES.push({
 /* --- Taktika: Zachraň figurku, Vyhraj materiál --- */
 MODES.push(puzzleMode({
   id: 'obrana', grp: 5, ic: 'B', name: 'Zachraň figurku', short: 'Soupeř ti hrozí vzít figurku. Najdi tah, po kterém nic neztratíš.',
-  rules: 'Černý napadá jednu tvou figurku a chystá se ji vzít. Najdi tah, po kterém černý nemůže nic sebrat zadarmo. Můžeš figurkou uhnout, krýt ji, zakrýt cestu nebo sebrat útočníka. Pozor, ať při útěku neodkryješ jinou figurku. Většina tahů v pozici je špatně.',
-  set: 'obrana', per: 4, ask: 'Která figurka je v ohrožení? Zachraň ji.', good: 'Zachráněno, černý nic nebere!',
+  rules: 'Materiál je vyrovnaný, ale soupeř ti hrozí něco vzít. Kdybys hrál jinak, přijdeš o materiál. Najdi jediný tah, který vše udrží: uhni, kryj, zakryj cestu nebo seber útočníka. Počítač pak za soupeře zahraje svůj nejlepší tah a uvidíš, že nic nezíská. První úrovně jsou na malé šachovnici.',
+  set: 'obrana', per: 4, ask: 'Co ti hrozí? Zachraň to.', good: 'Zachráněno, soupeř nic nezískal!', key: 'Dobrá obrana!', wait: 'Soupeř hledá svůj nejlepší tah…',
   levels: [...Array(9)].map((_, i) => ({ i })),
-  desc: (L, i) => ['Útočí jezdec na tvou věž.', 'Útočí věž.', 'Útočí střelec.', 'Na dámu útočí věž a jezdec.', 'Víc figurek na obou stranách.', 'Dáma a střelec v nebezpečí.', 'Silný soupeř s dámou.', 'Plná pozice.', 'Velká pozice, hrozba je dobře schovaná.'][i],
-  check: (b, a) => !goodCaps(a).length
+  desc: (L, i) => ['Šachovnice 5×5: věž a jezdec.', 'Šachovnice 5×5: dáma a střelec.', 'Šachovnice 6×6: věž a střelec.', 'Šachovnice 6×6: dáma a jezdec.', 'Věž a jezdec s pěšci.', 'Dáma a střelec s pěšci.', 'Dáma, věž a jezdec.', 'Skoro plná pozice.', 'Plná pozice, hrozba je dobře schovaná.'][i]
 }));
 MODES.push(puzzleMode({
   id: 'kombinace', grp: 5, ic: 'N', name: 'Vyhraj materiál', short: 'Najdi kombinaci, po které soupeř o něco přijde. Vidlička, vazba, odtažení…',
-  rules: 'Materiál je zatím vyrovnaný. Jeden tah ale soupeři způsobí potíže: napadne dvě figurky, zaváže figurku ke králi, odtáhne obránce nebo hrozí matem. Najdi ho. Počítač ověřil, že jen tenhle tah vyhrává materiál.',
-  set: 'kombinace', per: 3, ask: 'Najdi tah, který vyhraje materiál.', good: 'Přesně, tímhle tahem vyhraješ materiál!',
+  rules: 'Materiál je vyrovnaný a nic se nedá sebrat zadarmo. Jeden tah ale soupeři způsobí potíže: šach s vidličkou, vazba, odtažení obránce nebo hrozba matem. Počítač za soupeře hraje nejlepší obranu a ty musíš kombinaci dotáhnout, dokud materiál opravdu nezískáš. Ověřil jsem, že vyhrává jen jeden první tah.',
+  set: 'kombinace', per: 3, ask: 'Najdi tah, který vyhraje materiál.', good: 'Kombinace vyšla!', key: 'Výborně!',
   levels: [...Array(8)].map((_, i) => ({ i })),
-  desc: (L, i) => ['Jezdec proti střelci.', 'Věž a jezdec.', 'Dáma a jezdec.', 'Dáma a střelec.', 'Věž, střelec a jezdec.', 'Dáma, věž a jezdec.', 'Skoro plná pozice.', 'Plná pozice, těžké.'][i],
-  check: (b, a, m, code, sol) => sol.includes(code)
+  desc: (L, i) => ['Šachovnice 6×6: věž a jezdec.', 'Šachovnice 6×6: dáma a jezdec.', 'Šachovnice 6×6: dáma a věž.', 'Věž a jezdec s pěšci.', 'Dáma a střelec s pěšci.', 'Věž, střelec a jezdec.', 'Dáma, věž a jezdec.', 'Plná pozice, těžké.'][i]
 }));
 
 /* --- Taktika: Sprint --- */
@@ -1454,12 +1528,12 @@ MODES.push({
     const hud = () => x.hud([['Vyřešeno', `${ok}/${L.g}`], ['Chyby', `${errs}/3`], ['Čas', `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`]]);
     const ask = { mat1: 'Mat jedním tahem!', volna: 'Seber volnou figurku!', vidlicka: 'Najdi vidličku!', obrana: 'Zachraň figurku!' };
     function load() {
-      cur = pool[i++ % pool.length]; pos = C.parseFEN(cur.P.fen); let flip = r() < .4;
+      cur = pool[i++ % pool.length]; pos = C.parseFEN(cur.P.fen); let flip = !cur.P.w && r() < .4;
       if (flip) pos = mirror(pos);
-      bd.flip = flip; bd.pos = pos; bd.last = null; bd.cls = {}; bd.check = -1; bd.lock = false; bd.render();
+      bd.size(cur.P.w || 8); bd.flip = flip; bd.pos = pos; bd.last = null; bd.cls = {}; bd.check = -1; bd.lock = false; bd.render();
       x.msg(`Hraje ${pos.turn === 'w' ? 'bílý' : 'černý'}. ${ask[cur.set]}`, 'info'); cur.flip = flip;
     }
-    const correct = (m, a) => cur.set === 'mat1' ? C.isMate(a) : cur.set === 'obrana' ? !goodCaps(a).length : cur.P.sol.map(s => (cur.flip ? mirSol(s) : s).slice(0, 4)).includes(C.sqName(m.from) + C.sqName(m.to));
+    const correct = (m, a) => cur.set === 'mat1' ? C.isMate(a) : (cur.P.sol || cur.P.line[0].split('|')).map(s => (cur.flip ? mirSol(s) : s).slice(0, 4)).includes(C.sqName(m.from) + C.sqName(m.to));
     bd.movable = s => run ? legalTo(bd.pos, s) : null;
     bd.onMove = (f, t) => {
       const m = findMove(bd.pos, f, t), a = C.make(bd.pos, m); bd.pos = a; bd.last = m; bd.render();
@@ -1512,9 +1586,15 @@ MODES.push({
       bd.lock = true;
       x.later(() => {
         // černý: bránit se co nejblíž k proměnnému poli
+        // černý volí nejtěžší obranu: tah, po kterém má bílý nejméně vyhrávajících pokračování
         const ms = C.legalMoves(bd.pos), pp = parts(bd.pos), goal = pp.ps & 7;
-        let best = ms[0], bs = 99;
-        for (const mm of ms) { const n = C.make(bd.pos, mm), q2 = parts(n); if (q2.ps < 0) { best = mm; break; } const d = Math.max(Math.abs((q2.bk >> 3) - 0), 0) * 0 + Math.max(Math.abs(q2.bk & 7) - goal, goal - (q2.bk & 7)) + Math.abs((q2.bk >> 3) - ((pp.ps >> 3) - 1)) * .7 + r() * .4; if (d < bs) { bs = d; best = mm; } }
+        let best = ms[0], bs = 1e9;
+        for (const mm of ms) {
+          const n = C.make(bd.pos, mm), q2 = parts(n); if (q2.ps < 0) { best = mm; break; }
+          const wins = winMoves(n).length; if (!wins) { best = mm; break; }
+          const d = wins * 100 + Math.max(Math.abs(q2.bk & 7) - goal, goal - (q2.bk & 7)) + Math.abs((q2.bk >> 3) - ((pp.ps >> 3) - 1)) * .7;
+          if (d < bs) { bs = d; best = mm; }
+        }
         bd.pos = C.make(bd.pos, best); bd.last = best; bd.lock = false; snd.move(); bd.render();
         if (bd.pos.b.indexOf('P') < 0) x.lose('Černý král sebral pěšce.');
       }, 420);

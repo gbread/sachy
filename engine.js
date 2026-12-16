@@ -3,7 +3,7 @@
 const FILES = 'abcdefgh';
 const sqName = s => FILES[s & 7] + (8 - (s >> 3));
 const sqIdx = n => (8 - +n[1]) * 8 + FILES.indexOf(n[0]);
-const colorOf = p => !p ? null : (p < 'a' ? 'w' : 'b');
+const colorOf = p => !p || p === 'X' ? null : (p < 'a' ? 'w' : 'b');
 const opp = c => c === 'w' ? 'b' : 'w';
 const VAL = { P: 100, N: 320, B: 330, R: 500, Q: 900, K: 0 };
 const KN = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
@@ -40,7 +40,7 @@ function attacked(b, s, by) {
 }
 // Pole, která figurka na s napadá (bez ohledu na barvu cíle)
 function attacksFrom(b, s) {
-  const p = b[s]; if (!p) return [];
+  const p = b[s]; if (!p || p === 'X') return [];
   const t = p.toUpperCase(), r = s >> 3, f = s & 7, out = [];
   if (t === 'P') {
     const rr = colorOf(p) === 'w' ? r - 1 : r + 1;
@@ -56,7 +56,7 @@ function attacksFrom(b, s) {
 }
 
 function pieceMoves(pos, s, out) {
-  const b = pos.b, p = b[s]; if (!p) return;
+  const b = pos.b, p = b[s]; if (!p || p === 'X') return;
   const c = colorOf(p), t = p.toUpperCase(), r = s >> 3, f = s & 7;
   const add = (to, flag, promo) => out.push({ from: s, to, flag: flag || '', promo: promo || '' });
   const promos = pos.variant === 'pawns' ? 'Q' : 'QRBN';
@@ -70,7 +70,7 @@ function pieceMoves(pos, s, out) {
     for (const df of [-1, 1]) {
       const ff = f + df; if (ff < 0 || ff > 7) continue;
       const to = r1 * 8 + ff, q = b[to];
-      if (q && colorOf(q) !== c) { if (r1 === last) for (const x of promos) add(to, '', x); else add(to); }
+      if (q && q !== 'X' && colorOf(q) !== c) { if (r1 === last) for (const x of promos) add(to, '', x); else add(to); }
       else if (!q && to === pos.ep) add(to, 'ep');
     }
     return;
@@ -80,7 +80,7 @@ function pieceMoves(pos, s, out) {
     let rr = r + dr, ff = f + df;
     while (rr >= 0 && rr < 8 && ff >= 0 && ff < 8) {
       const to = rr * 8 + ff, q = b[to];
-      if (q) { if (colorOf(q) !== c) add(to); break; }
+      if (q) { if (q !== 'X' && colorOf(q) !== c) add(to); break; }
       add(to); if (!slide) break; rr += dr; ff += df;
     }
   }
@@ -149,7 +149,7 @@ function san(pos, m, legal) {
 }
 
 function insufficient(b) {
-  const pcs = b.filter(x => x && x.toUpperCase() !== 'K');
+  const pcs = b.filter(x => x && x !== 'X' && x.toUpperCase() !== 'K');
   if (!pcs.length) return true;
   return pcs.length === 1 && 'NBnb'.includes(pcs[0]);
 }
@@ -194,7 +194,7 @@ function evaluate(pos) {
   if (pos.variant === 'pawns') return evalPawns(pos);
   const b = pos.b; let mat = 0, npm = 0, wm = 0, bm = 0, wk = -1, bk = -1, ps = 0;
   for (let s = 0; s < 64; s++) {
-    const p = b[s]; if (!p) continue; const t = p.toUpperCase();
+    const p = b[s]; if (!p || p === 'X') continue; const t = p.toUpperCase();
     if (t === 'K') { if (p === 'K') wk = s; else bk = s; continue; }
     if (p === t) { wm += VAL[t]; ps += PST[t][s]; } else { bm += VAL[t]; ps -= PST[t][s ^ 56]; }
     if (t !== 'P') npm += VAL[t];
@@ -215,7 +215,8 @@ function evaluate(pos) {
 
 /* ---------- vyhledávání ---------- */
 const MATE = 100000, STOP = {};
-let nodes = 0, deadline = Infinity;
+let nodes = 0, deadline = Infinity, TT = new Map(), KILL = [];
+const mkey = m => m.from * 64 + m.to + (m.promo ? 'QRBN'.indexOf(m.promo) * 4096 + 4096 : 0);
 function orderKey(pos, m) {
   const cap = pos.b[m.to];
   let k = 0;
@@ -239,22 +240,44 @@ function quiesce(pos, alpha, beta, ply) {
   }
   return alpha;
 }
+const toTT = (s, ply) => s > MATE - 1000 ? s + ply : s < -MATE + 1000 ? s - ply : s;
+const fromTT = (s, ply) => s > MATE - 1000 ? s - ply : s < -MATE + 1000 ? s + ply : s;
 function negamax(pos, depth, alpha, beta, ply) {
   if ((++nodes & 1023) === 0 && Date.now() > deadline) throw STOP;
   if (depth <= 0) return quiesce(pos, alpha, beta, ply);
+  if (pos.variant !== 'pawns' && (pos.half >= 100 || insufficient(pos.b))) return 0;
+  const key = posKey(pos), e = TT.get(key), a0 = alpha;
+  let ttm = -1;
+  if (e) {
+    ttm = e.m;
+    if (e.d >= depth) {
+      const v = fromTT(e.s, ply);
+      if (e.f === 0) return v;
+      if (e.f === 1 && v >= beta) return v;
+      if (e.f === 2 && v <= alpha) return v;
+    }
+  }
   const moves = legalMoves(pos);
   if (!moves.length) return pos.variant === 'pawns' ? -MATE + ply : (inCheck(pos) ? -MATE + ply : 0);
-  if (pos.variant !== 'pawns' && (pos.half >= 100 || insufficient(pos.b))) return 0;
-  moves.sort((a, b) => orderKey(pos, b) - orderKey(pos, a));
-  let best = -Infinity;
+  const k1 = KILL[ply] || [];
+  const ok = m => { const k = mkey(m); return k === ttm ? 1e7 : orderKey(pos, m) + (k1[0] === k ? 900 : k1[1] === k ? 800 : 0); };
+  const keys = new Map(moves.map(m => [m, ok(m)]));
+  moves.sort((a, b) => keys.get(b) - keys.get(a));
+  let best = -Infinity, bm = -1;
   for (const m of moves) {
     const sc = (pos.variant === 'pawns' && m.promo) ? MATE - ply - 1 : -negamax(make(pos, m), depth - 1, -beta, -alpha, ply + 1);
-    if (sc > best) best = sc;
+    if (sc > best) { best = sc; bm = mkey(m); }
     if (sc > alpha) alpha = sc;
-    if (alpha >= beta) break;
+    if (alpha >= beta) {
+      if (!pos.b[m.to]) { const k = mkey(m); if (k1[0] !== k) KILL[ply] = [k, k1[0]]; }
+      break;
+    }
   }
+  if (TT.size > 1500000) TT.clear();
+  TT.set(key, { d: depth, s: toTT(best, ply), f: best <= a0 ? 2 : best >= beta ? 1 : 0, m: bm });
   return best;
 }
+function newSearch(time) { nodes = 0; deadline = Date.now() + (time || 1e9); KILL = []; if (TT.size > 400000) TT.clear(); }
 // opts: {depth, time, noise, rng}
 function bestMove(pos, opts) {
   opts = opts || {};
@@ -262,7 +285,7 @@ function bestMove(pos, opts) {
   let moves = legalMoves(pos);
   if (!moves.length) return null;
   if (pos.variant === 'pawns') { const pr = moves.find(m => m.promo); if (pr) return pr; }
-  nodes = 0; deadline = Date.now() + (opts.time || 1e9);
+  newSearch(opts.time);
   let scored = moves.map(m => ({ m, s: 0 }));
   for (let d = 1; d <= maxD; d++) {
     const res = [];
@@ -276,7 +299,7 @@ function bestMove(pos, opts) {
         res.push({ m: x.m, s });
         if (s > alpha) alpha = s;
       }
-    } catch (e) { if (e !== STOP) throw e; break; }
+    } catch (e) { if (e !== STOP) throw e; if (res.length && res.some(r => r.s > -MATE)) { const done = new Set(res.map(r => r.m)); scored = res.concat(scored.filter(x => !done.has(x.m)).map(x => ({ m: x.m, s: -Infinity }))); } break; }
     scored = res;
     if (Date.now() > deadline) break;
     if (scored.some(x => x.s > MATE - 100)) break;
@@ -285,11 +308,14 @@ function bestMove(pos, opts) {
   pick.sort((a, b) => b.s - a.s);
   return pick[0].m;
 }
-
+// přesné skóre všech tahů (iterativně, s pamětí pozic)
 function rootScores(pos, depth) {
-  nodes = 0; deadline = Infinity;
-  return legalMoves(pos).map(m => ({ m, s: -negamax(make(pos, m), depth - 1, -Infinity, Infinity, 1) })).sort((a, b) => b.s - a.s);
+  newSearch();
+  let res = [];
+  for (let d = 1; d <= depth; d++) res = legalMoves(pos).map(m => ({ m, s: -negamax(make(pos, m), d - 1, -Infinity, Infinity, 1) })).sort((a, b) => b.s - a.s);
+  return res;
 }
-const api = { rootScores, FILES, sqName, sqIdx, colorOf, opp, VAL, CZ, KN, DG, OR, AL, parseFEN, toFEN, posKey, attacked, attacksFrom, pieceMoves, make, kingSq, inCheck, legalMoves, hasLegal, isMate, san, insufficient, evaluate, bestMove, MATE };
+function qeval(pos) { newSearch(); return quiesce(pos, -Infinity, Infinity, 0); }
+const api = { rootScores, qeval, clearTT: () => TT.clear(), FILES, sqName, sqIdx, colorOf, opp, VAL, CZ, KN, DG, OR, AL, parseFEN, toFEN, posKey, attacked, attacksFrom, pieceMoves, make, kingSq, inCheck, legalMoves, hasLegal, isMate, san, insufficient, evaluate, bestMove, MATE };
 if (typeof module !== 'undefined') module.exports = api; else root.Chess = api;
 })(this);
