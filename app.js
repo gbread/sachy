@@ -1607,11 +1607,22 @@ MODES.push({
 });
 
 /* ---------- partie ---------- */
-const LEVELS = [{ n: 'Začátečník', depth: 1, noise: 400 }, { n: 'Učeň', depth: 1, noise: 140 }, { n: 'Hráč', depth: 2, noise: 50 }, { n: 'Pokročilý', depth: 3, noise: 15 }, { n: 'Silný', depth: 4, time: 1500 }, { n: 'Mistr', depth: 6, time: 2500 }];
+/* síla počítače podle ELO: hloubka výpočtu, šum v hodnocení a občasné hrubé chyby */
+const ELO_MIN = 400, ELO_MAX = 2400;
+function eloOpts(e) {
+  e = Math.max(ELO_MIN, Math.min(ELO_MAX, e));
+  const depth = e < 700 ? 1 : e < 1100 ? 2 : e < 1500 ? 3 : e < 1900 ? 4 : e < 2200 ? 5 : 6;
+  const noise = Math.max(0, Math.round((2100 - e) / 4.5));
+  const blunder = e < 1300 ? +((1300 - e) / 2600).toFixed(3) : 0;
+  return { depth, noise, blunder, time: depth >= 4 ? 900 + (depth - 3) * 600 : 1500 };
+}
+const eloName = e => e < 700 ? 'úplný začátečník' : e < 1000 ? 'začátečník' : e < 1300 ? 'mírně pokročilý' : e < 1600 ? 'klubový hráč' : e < 1900 ? 'silný klubový hráč' : e < 2200 ? 'expert' : 'mistr';
+let me = store.get('sachy-elo-v1', { r: 800, n: 0, w: 0, d: 0, l: 0 });
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 let play = store.get('sachy-hra-v1', null);
-function newPlay(opt) { play = Object.assign({ opp: 2, color: 'w' }, opt || {}, { hist: [START], moves: [] }); if (play.color === 'r') play.color = Math.random() < .5 ? 'w' : 'b'; store.set('sachy-hra-v1', play); }
+function newPlay(opt) { play = Object.assign({ opp: 0, elo: 800, color: 'w' }, opt || {}, { hist: [START], moves: [], rated: true, done: false }); if (play.color === 'r') play.color = Math.random() < .5 ? 'w' : 'b'; store.set('sachy-hra-v1', play); }
 if (!play || !play.hist) newPlay();
+if (play.elo == null) { play.elo = play.opp >= 0 ? [500, 800, 1100, 1400, 1700, 2000][play.opp] || 800 : 800; play.opp = play.opp >= 0 ? 0 : -1; play.rated = false; }
 // pole, kam se dá naplánovat předtah (geometricky, bez ohledu na překážky)
 function preTargets(b, s) {
   const p = b[s]; if (!p) return [];
@@ -1631,23 +1642,45 @@ function viewPlay() {
     <aside class="panel">
       <h1>Partie</h1>
       <div class="row" style="margin-top:14px">
-        <label class="f" for="opp">Soupeř<select id="opp"><option value="-1">Kamarád u stejného počítače</option>${LEVELS.map((l, i) => `<option value="${i}">Počítač ${i + 1}: ${l.n}</option>`).join('')}</select></label>
+        <label class="f" for="opp">Soupeř<select id="opp"><option value="0">Počítač</option><option value="-1">Kamarád u stejného počítače</option></select></label>
         <label class="f" for="col">Hraješ<select id="col"><option value="w">bílými</option><option value="b">černými</option><option value="r">náhodně</option></select></label>
       </div>
-      <div class="btns"><button class="btn sm" id="new">Nová partie</button><button class="btn ghost sm" id="undo">Vrátit tah</button><button class="btn ghost sm" id="hint">Poradit</button><button class="btn ghost sm" id="flip">Otočit</button></div>
+      <div class="elo" id="elobox"><label class="f" for="elo">Síla počítače: <b id="elov"></b></label>
+        <input type="range" id="elo" min="${ELO_MIN}" max="${ELO_MAX}" step="50">
+        <div class="elob"><button class="btn ghost sm" id="elome" type="button">Podle mě</button><span id="myelo"></span></div></div>
+      <div class="btns"><button class="btn sm" id="new">Nová partie</button><button class="btn ghost sm" id="undo">Vrátit tah</button><button class="btn ghost sm" id="hint">Poradit</button><button class="btn ghost sm" id="resign">Vzdát</button><button class="btn ghost sm" id="flip">Otočit</button></div>
       <div id="msg" class="msg"></div>
       <p class="note">Předtah: když počítač přemýšlí, můžeš už táhnout. Tah se zahraje hned po jeho tahu. Zrušíš ho pravým tlačítkem nebo klepnutím mimo figurky.</p>
       <div class="capt" id="cw"></div><div class="capt" id="cb"></div>
       <div class="moves" id="mv"></div>
     </aside></div></section>`;
   const bd = new Board($('#bd')); const g = G = { timers: [], dead: false };
-  $('#opp').value = play.opp; $('#col').value = play.color;
+  $('#opp').value = play.opp >= 0 ? 0 : -1; $('#col').value = play.color; $('#elo').value = play.elo;
   const vsAI = () => play.opp >= 0;
+  const showElo = () => {
+    const e = +$('#elo').value; $('#elov').textContent = `ELO ${e} (${eloName(e)})`;
+    $('#myelo').innerHTML = `Tvoje ELO: <b>${Math.round(me.r)}</b>${me.n ? ` · partií ${me.n} (výher ${me.w}, remíz ${me.d}, proher ${me.l})` : ' · zatím odhad'}`;
+    $('#elobox').style.display = +$('#opp').value >= 0 ? '' : 'none';
+  };
+  showElo();
+  $('#elo').oninput = () => { showElo(); x.msg('Nová síla platí od nové partie.', 'info'); };
+  $('#elome').onclick = () => { $('#elo').value = Math.round(me.r / 50) * 50; showElo(); x.msg('Nová síla platí od nové partie.', 'info'); };
+  // započítání partie do tvého ELO (jen partie proti počítači bez vracení tahů a nápovědy)
+  function rate(score, why) {
+    if (!vsAI() || play.done) return '';
+    play.done = true; store.set('sachy-hra-v1', play);
+    if (!play.rated) return ' Partie se do ELO nepočítá (vracel jsi tahy nebo použil nápovědu).';
+    const exp = 1 / (1 + Math.pow(10, (play.elo - me.r) / 400)), K = me.n < 20 ? 40 : 24, d = Math.round(K * (score - exp));
+    me.r = Math.max(100, me.r + d); me.n++; if (score === 1) me.w++; else if (score === 0) me.l++; else me.d++;
+    store.set('sachy-elo-v1', me); showElo();
+    return ` Tvoje ELO: ${Math.round(me.r)} (${d >= 0 ? '+' : ''}${d}).`;
+  }
   const cur = () => C.parseFEN(play.hist[play.hist.length - 1]);
   bd.flip = vsAI() ? play.color === 'b' : !!play.flip;
   let pre = null, thinking = false, gen = 0;
   const x = { msg(t, k) { const m = $('#msg'); if (m) { m.className = 'msg ' + (k || ''); m.textContent = t; } } };
   function status() {
+    if (play.resigned) return { end: 1, t: 'Vzdal ses. Vyhrál počítač.' + (play.rmsg || ''), k: 'bad' };
     const p = cur(), legal = C.legalMoves(p), side = p.turn === 'w' ? 'bílý' : 'černý';
     const key = play.hist[play.hist.length - 1].split(' ').slice(0, 4).join();
     const reps = play.hist.filter(f => f.split(' ').slice(0, 4).join() === key).length;
@@ -1669,7 +1702,10 @@ function viewPlay() {
     const lm = play.moves[play.moves.length - 1]; bd.last = lm ? { from: lm.from, to: lm.to } : null;
     bd.cls = {}; if (pre) { bd.cls[pre.from] = 'pre'; bd.cls[pre.to] = 'pre'; }
     bd.render();
-    const st = status(); x.msg(st.t, st.k);
+    const st = status();
+    if (st.end && vsAI() && !play.done) { const p2 = cur(); const res = !C.legalMoves(p2).length && C.inCheck(p2) ? (p2.turn === play.color ? 0 : 1) : .5; st.t += rate(res); }
+    else if (st.end && play.resigned) st.t = 'Vzdal ses. Vyhrál počítač.' + (play.rmsg || '');
+    x.msg(st.t, st.k);
     $('#mv').innerHTML = play.moves.length ? play.moves.map((m, i) => `${i % 2 === 0 ? `<span><i>${i / 2 + 1}.</i>` : ''}${m.san} ${i % 2 ? '</span>' : ''}`).join('') + (play.moves.length % 2 ? '</span>' : '') : '<span style="color:var(--mut)">Zatím žádný tah.</span>';
     $('#mv').scrollTop = 1e6;
     const cnt = { P: 8, N: 2, B: 2, R: 2, Q: 1 }, have = {}; p.b.forEach(c => { if (c) have[c] = (have[c] || 0) + 1; });
@@ -1686,7 +1722,7 @@ function viewPlay() {
   function doMove(m) { const p = cur(); play.moves.push({ from: m.from, to: m.to, san: C.san(p, m) }); play.hist.push(C.toFEN(C.make(p, m))); snd.move(); render(); }
   function aiMove() {
     if (thinking) return; thinking = true; const my = gen; x.msg('Počítač přemýšlí…', 'info'); if (pre) paintPre();
-    think(cur(), LEVELS[play.opp]).then(m => {
+    think(cur(), eloOpts(play.elo)).then(m => {
       if (g.dead || my !== gen) return;
       thinking = false; if (!m) return render();
       const q = pre; pre = null; doMove(m);
@@ -1718,19 +1754,25 @@ function viewPlay() {
     doMove(ms[0]);
   };
   const reset = () => { gen++; thinking = false; pre = null; bd.clear(false); };
-  $('#new').onclick = () => { reset(); newPlay({ opp: +$('#opp').value, color: $('#col').value }); bd.flip = vsAI() ? play.color === 'b' : false; render(); };
-  $('#opp').onchange = $('#col').onchange = () => x.msg('Nastavení platí od nové partie.', 'info');
+  $('#new').onclick = () => { reset(); newPlay({ opp: +$('#opp').value, elo: +$('#elo').value, color: $('#col').value }); bd.flip = vsAI() ? play.color === 'b' : false; render(); };
+  $('#opp').onchange = () => { showElo(); x.msg('Nastavení platí od nové partie.', 'info'); };
+  $('#col').onchange = () => x.msg('Nastavení platí od nové partie.', 'info');
+  $('#resign').onclick = () => {
+    if (!vsAI() || status().end || !play.moves.length) return;
+    reset(); play.rmsg = rate(0); play.resigned = true; render();
+  };
   $('#undo').onclick = () => {
+    if (play.resigned) return;
     let k = vsAI() ? (cur().turn === play.color ? 2 : 1) : 1;
     k = Math.min(k, play.moves.length); if (!k) return;
-    reset(); play.hist.splice(-k); play.moves.splice(-k);
+    reset(); play.hist.splice(-k); play.moves.splice(-k); if (vsAI()) play.rated = false;
     if (vsAI() && cur().turn !== play.color && play.moves.length) { play.hist.splice(-1); play.moves.splice(-1); }
     render();
   };
   $('#flip').onclick = () => { bd.flip = !bd.flip; play.flip = bd.flip; bd.render(); };
   $('#hint').onclick = () => {
     const p = cur(); if (thinking || status().end || (vsAI() && p.turn !== play.color)) return;
-    x.msg('Hledám dobrý tah…', 'info'); const my = gen;
+    x.msg('Hledám dobrý tah…', 'info'); const my = gen; if (vsAI()) play.rated = false;
     think(p, { depth: 4, time: 1200 }).then(m => { if (!m || g.dead || my !== gen) return; bd.cls = { [m.from]: 'hint', [m.to]: 'hint' }; bd.render(); x.msg('Zkus tah: ' + C.san(p, m), 'ok'); });
   };
   render();

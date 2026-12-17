@@ -285,6 +285,8 @@ function bestMove(pos, opts) {
   let moves = legalMoves(pos);
   if (!moves.length) return null;
   if (pos.variant === 'pawns') { const pr = moves.find(m => m.promo); if (pr) return pr; }
+  // slabší hra: občas úplně náhodný tah (hrubá chyba)
+  if (opts.blunder && rng() < opts.blunder) return moves[Math.floor(rng() * moves.length)];
   newSearch(opts.time);
   let scored = moves.map(m => ({ m, s: 0 }));
   for (let d = 1; d <= maxD; d++) {
